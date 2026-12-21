@@ -20,9 +20,9 @@ ghdl_a $R/SC618128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
        $R/TC40H138.vhd $R/TC40H139.vhd $R/HM6116.vhd $R/TC5514.vhd $R/SC882G.vhd $R/SC618128F.vhd \
        $R/LF8082GE.vhd $R/uPD4990AC_core.vhd $R/uPD4990AC.vhd $R/LH5801_core.vhd $R/LH5801.vhd \
        $P/devices/pc1500/rtl/PC1500_core.vhd \
-       $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/pc1500_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
+       $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_pc1500_emu" tb_pc1500_emu 2>&1 | grep -v "ld: warning" || true
-RUN=${1:-100}; KEYS=${2:-}
+RUN=${1:-100}; KEYS=${2:-}; SKIP=${SKIP:-0}
 [ -n "$KEYS" ] && set -- -gTAPS="$KEYS" || set --
-"$B/tb_pc1500_emu" -gRUN_MS="$RUN" "$@" --ieee-asserts=disable | tee "$B/run.log" | python3 "$HERE/tools/show.py"
+"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^CHK:" | python3 "$HERE/tools/show.py"
 grep -q PASS "$B/run.log"

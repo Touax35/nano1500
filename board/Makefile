@@ -5,6 +5,7 @@ NEXTPNR ?= $(shell command -v nextpnr-himbaechel || echo yowasp-nextpnr-himbaech
 DEVICE  = GW2AR-LV18QN88C8/I7
 FAMILY  = GW2A-18C
 CST     = ../../kvm1500/board/tangnano20k.cst
+SEED   ?= 1
 
 all: nano.fs
 
@@ -13,7 +14,7 @@ all: nano.fs
 
 nano_pnr.json: ../build/nano_top.json $(CST)
 	$(NEXTPNR) -l nextpnr.log --json $< --write $@ --device $(DEVICE) \
-	    --vopt family=$(FAMILY) --vopt cst=$(CST) --freq 27
+	    --vopt family=$(FAMILY) --vopt cst=$(CST) --freq 27 --seed $(SEED)
 
 nano.fs: nano_pnr.json
 	gowin_pack -d $(FAMILY) -o $@ $<

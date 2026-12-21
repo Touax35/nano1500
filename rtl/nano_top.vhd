@@ -34,7 +34,12 @@ architecture rtl of nano_top is
     signal sb_addr   : std_logic_vector(14 downto 0);
     signal sb_wdata  : std_logic_vector(7 downto 0);
     signal sb_we, sb_re : std_logic;
-    signal sb_rdata  : std_logic_vector(7 downto 0) := (others => '0');
+    signal sb_rdata  : std_logic_vector(7 downto 0);
+    signal scratch_q : std_logic_vector(7 downto 0) := (others => '0');
+    signal dbg_rdata : std_logic_vector(7 downto 0);
+    signal dbg_sel, dbg_pos, dbg_rw : std_logic;
+    signal dbg_ad    : std_logic_vector(15 downto 0);
+    signal dbg_do    : std_logic_vector(7 downto 0);
 
     -- Sideband example: 256-byte scratch RAM at host address 0x8000-0x80FF.
     -- Add your own registers/memories here, decoding sb_addr.
@@ -66,9 +71,9 @@ begin
             end if;
             if sb_re = '1' then
                 if sb_addr(14 downto 8) = "0000000" then
-                    sb_rdata <= scratch(to_integer(unsigned(sb_addr(7 downto 0))));
+                    scratch_q <= scratch(to_integer(unsigned(sb_addr(7 downto 0))));
                 else
-                    sb_rdata <= x"00";
+                    scratch_q <= x"00";
                 end if;
             end if;
         end if;
@@ -88,6 +93,12 @@ begin
             emu_reset => emu_reset, c1_baud => c1_baud, link_up => link_up);
 
     emu_rst <= rst or emu_reset;
+    -- Debug registers and bus trace of the board on the sideband (see nano_dbg.vhd)
+    sb_rdata <= dbg_rdata when dbg_sel = '1' else scratch_q;
+    u_dbg : entity work.nano_dbg
+        port map (clk => clk, rst => emu_rst, pos => dbg_pos, ad => dbg_ad, rw => dbg_rw, dq => dbg_do,
+                  sb_addr => sb_addr, sb_we => sb_we, sb_wdata => sb_wdata, sb_re => sb_re, sb_rdata => dbg_rdata, sb_sel => dbg_sel);
+
     u_emu : entity work.pc1500_emu
         generic map (CLK_HZ => CLK_HZ)
         port map (
@@ -96,7 +107,8 @@ begin
             c1_rx_data => c1o_d, c1_rx_valid => c1o_v, c1_rx_ready => c1o_r,
             c1_tx_data => c1i_d, c1_tx_valid => c1i_v, c1_tx_ready => c1i_r,
             c2_rx_data => c2o_d, c2_rx_valid => c2o_v, c2_rx_ready => c2o_r,
-            c2_tx_data => c2i_d, c2_tx_valid => c2i_v, c2_tx_ready => c2i_r);
+            c2_tx_data => c2i_d, c2_tx_valid => c2i_v, c2_tx_ready => c2i_r,
+            dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do);
 
     -- LEDs (on = 0): 0 link up, 1 any key held, 2 host->console activity,
     -- 3 console->host activity, 4 aux activity, 5 heartbeat

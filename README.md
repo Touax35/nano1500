@@ -51,9 +51,24 @@ After a cold start the PC-1500 shows `NEW0?:CHECK`. Press F12 (ON), then Delete 
 
 The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1-F11, arrows, Enter, Space, Backspace, F12 for ON/BREAK, Shift+F12 for OFF, Ctrl+F12 for ALL RESET. Each key is a tap of 60 ms down and 60 ms up, because the ROM needs a key to be down for 24 scans. A mouse click presses a key.
 
+## Debug block on the sideband
+
+`rtl/nano_dbg.vhd` keeps a sample of the CPU address bus, R/W and data bus at each pOS period. The registers are on the sideband bus (host addresses 0x8100 and up, the trace at 0x9000, a checksum log at 0xA000). The header of the file lists them. The simulation makes the same samples (`TRACE:` and `CHK:` lines of `build/run.log`), so `tools/trace.py` can compare the board with it:
+
+```sh
+tools/test.sh 1600                     # the reference run (writes build/run.log)
+tools/trace.py chk                     # first 1024-sample window where the board differs, or none
+SKIP=392192 tools/test.sh 400          # then the detail of that window
+tools/trace.py trace --window 383
+```
+
+This found the first board problem. The board followed the simulation for 392,000 samples and then read a wrong byte from RAM. The cause was the logic loop in the cpu5801 M1 cycle (see `../pc1500/devices/pc1500/rtl/README.md`). It does not glitch in a simulation, but it does in an FPGA. The generic `REG_DIN` of `PC1500_core` puts one register on the data bus to the CPU and removes the loop. `pc1500_emu` sets it.
+
 ## Status
 
-- Checked: the board boots in GHDL behind these ports and shows `NEW0?:CHECK`. ON clears the screen to the prompt. `NEW0` types. `nano_view` runs against `kvm1500/host/fake_fpga.py` and draws its picture.
-- Place and route (nextpnr, `make -C board` with `.venv`) works and makes `board/nano.fs`. It uses 12229 of 20736 LUT4 (58%), 260 of 648 RAM16SDP4 and 12 of 46 BSRAM. The timing check passes at 27 MHz (the slowest clock reaches about 50 MHz). It takes about 8 minutes. The board memories HM6116 and TC5514 have a registered read (generic `REG_READ`, set in `pc1500_emu`) so that they map to block RAM. The simulation uses the same setting. The cpu5801 core has logic loops (see `../pc1500/devices/pc1500/rtl/README.md`), and the timing tool does not report a problem with them.
-- Not checked on a real board. The window with the real FPGA is not tried either, because there is no board here.
-- Four files of `../pc1500` changed: `components/rtl/SC882G.vhd` (read port), `components/rtl/HM6116.vhd` and `TC5514.vhd` (generic `REG_READ`), and `devices/pc1500/rtl/PC1500_core.vhd` (generics `CLK_PER_POS`, `HA_DIV` and `REG_READ`, display port). All new ports and generics have defaults, so the other users are unchanged.
+- Checked in GHDL: the board boots behind these ports and shows `NEW0?:CHECK`. ON clears the screen to the prompt. `NEW0` types.
+- Checked on a Tang Nano 20K: the board follows the simulation for all 2048 checksums (2.1 million pOS periods, 1.5 s). The window shows `NEW0?:CHECK`. ON, DEL, `NEW0`, ENTER and `1+2` type and show on the board.
+- Place and route (nextpnr, `make -C board` with `.venv`) makes `board/nano.fs`: about 58% of the LUT4, 40% of the LUT RAM, 12 to 20 of 46 BSRAM, timing met at 27 MHz. It takes about 10 minutes. The board memories HM6116 and TC5514 have a registered read (generic `REG_READ`) so that they map to block RAM.
+- Place and route can fail with a hold violation on a derived clock inside the board (the LH5810 runs from pOS). It depends on the placement. Run `make -C board SEED=2` (or another number). Delete `board/nano_pnr.json` and `board/nano.fs` first, because make reuses them.
+- Four files of `../pc1500` changed: `components/rtl/SC882G.vhd` (read port), `components/rtl/HM6116.vhd` and `TC5514.vhd` (generic `REG_READ`), and `devices/pc1500/rtl/PC1500_core.vhd` (generics `CLK_PER_POS`, `HA_DIV`, `REG_READ` and `REG_DIN`, display port). All new ports and generics have defaults, so the other users are unchanged.
+- The console and aux ports of the bridge are loopbacks. The CE-158 is not connected.

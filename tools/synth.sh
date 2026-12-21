@@ -20,7 +20,7 @@ done
     $R/LF8082GE.vhd $R/uPD4990AC_core.vhd $R/uPD4990AC.vhd $R/LH5801_core.vhd $R/LH5801.vhd \
     $ROOT/pc1500/devices/pc1500/rtl/PC1500_core.vhd \
     $K/kvm_pkg.vhd $K/uart_rx.vhd $K/uart_tx.vhd $K/sync_fifo.vhd $K/frame_rx.vhd $K/frame_tx.vhd \
-    $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd $HERE/rtl/pc1500_emu.vhd $HERE/rtl/nano_top.vhd
+    $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $HERE/rtl/nano_top.vhd
 "$GHDL" --synth --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" --out=verilog nano_top > "$B/nano_top.v"
 yosys -q -l "$B/yosys.log" -p "read_verilog $B/nano_top.v; synth_gowin -top nano_top -json $HERE/build/nano_top.json"
 grep -E "^ +[0-9]+ +(LUT|ALU|DFF|RAM|BSRAM|SP|DP|MUX)|Number of cells|LUT4|DFF|ALU|BSRAM|RAM16|SP |DPB" "$B/yosys.log" | tail -25

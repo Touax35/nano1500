@@ -36,7 +36,12 @@ entity pc1500_emu is
         c2_rx_ready : out std_logic;
         c2_tx_data  : out std_logic_vector(7 downto 0);
         c2_tx_valid : out std_logic;
-        c2_tx_ready : in  std_logic
+        c2_tx_ready : in  std_logic;
+        -- debug taps of the board (to nano_dbg)
+        dbg_pos     : out std_logic;
+        dbg_ad      : out std_logic_vector(15 downto 0);
+        dbg_rw      : out std_logic;
+        dbg_do      : out std_logic_vector(7 downto 0)
     );
 end entity;
 
@@ -81,7 +86,7 @@ begin
     pb_i <= on_key & "1111111";
 
     board : entity work.PC1500_core
-        generic map (CLK_PER_POS => cpp, REG_READ => true)
+        generic map (CLK_PER_POS => cpp, REG_READ => true, REG_DIN => true)
         port map (
             RESETn => resetn, SYSCLK => clk, XTAL32K => xtal,
             VA => '0', VB => '0', VM => '0', VDIS => '0',
@@ -93,7 +98,7 @@ begin
             PC => pc, CMT_OUT => open, BUZZER => open,
             MOD_Y0 => open, MOD_Y2 => open, MOD_OD => open, MOD_ME1 => open,
             MOD_DME0 => open, MOD_DME1 => open, MOD_PU => open, MOD_PV => open,
-            MOD_POS => open, MOD_AD => open, MOD_RW => open, MOD_DO => open,
+            MOD_POS => dbg_pos, MOD_AD => dbg_ad, MOD_RW => dbg_rw, MOD_DO => dbg_do,
             DISP_A => disp_addr, DISP_D => ddata);
 
     process (clk) begin
