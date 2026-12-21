@@ -17,6 +17,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `rtl/nano_top.vhd` | Top level. A copy of `kvm1500_top.vhd` with `pc1500_emu` in place of `emu_stub`. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `host/nano_view.c` | The SDL3 window. It reads the control socket of `kvm1500d.py`. |
+| `nano.sh` | The launcher: loads the bitstream, starts `kvm1500d.py`, opens the window. |
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
 
@@ -36,6 +37,16 @@ tools/test.sh 1500            # cold start: the picture shows NEW0?:CHECK
 tools/test.sh 1500 "08"       # then tap ON (col 0, row 8)
 tools/test.sh 1500 "0804510645152737"   # ON, DEL, N, E, W, 0, ENTER (col and row digits)
 ```
+
+Load the board and open the window with one command (needs `board/nano.fs` and the `.venv`, see below):
+
+```sh
+./nano.sh                    # load the bitstream, start kvm1500d, open the window
+./nano.sh --no-load          # the board already runs it
+./nano.sh --flash            # write to the flash, kept at power off
+```
+
+`./nano.sh --help` lists the options. Closing the window stops the daemon that the script started. The steps by hand:
 
 Build and load the board:
 
