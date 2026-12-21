@@ -81,7 +81,7 @@ begin
     pb_i <= on_key & "1111111";
 
     board : entity work.PC1500_core
-        generic map (CLK_PER_POS => cpp)
+        generic map (CLK_PER_POS => cpp, REG_READ => true)
         port map (
             RESETn => resetn, SYSCLK => clk, XTAL32K => xtal,
             VA => '0', VB => '0', VM => '0', VDIS => '0',
