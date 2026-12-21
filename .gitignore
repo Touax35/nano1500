@@ -1,0 +1,6 @@
+build/
+host/nano_view
+board/nano_pnr.json
+board/nano.fs
+board/nextpnr.log
+.DS_Store

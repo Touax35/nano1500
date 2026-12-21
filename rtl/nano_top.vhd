@@ -1,0 +1,120 @@
+-- Tang Nano 20K top level: KVM1500 bridge + a PC-1500 board (pc1500_emu).
+-- Copy of kvm1500/vhdl/rtl/kvm1500_top.vhd with pc1500_emu in place of emu_stub.
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity nano_top is
+    generic (
+        CLK_HZ : positive := 27000000;
+        BAUD   : positive := 115200
+    );
+    port (
+        clk     : in  std_logic;                       -- 27 MHz, pin 4
+        btn_rst : in  std_logic;                       -- S1, pin 88
+        uart_rx : in  std_logic;                       -- from BL616, pin 70
+        uart_tx : out std_logic;                       -- to BL616, pin 69
+        led     : out std_logic_vector(5 downto 0)     -- active low, pins 15..20
+    );
+end entity;
+
+architecture rtl of nano_top is
+    -- power-on reset + synchronised button
+    constant POR_CYC : positive := CLK_HZ / 1000000 + 16;   -- at least 16 clocks and 1 us
+    signal por   : natural range 0 to POR_CYC := POR_CYC;
+    signal bsync : std_logic_vector(1 downto 0) := "00";
+    signal rst   : std_logic;
+
+    signal keys      : std_logic_vector(87 downto 0);
+    signal disp_addr, disp_data : std_logic_vector(7 downto 0);
+    signal c1o_d, c1i_d, c2o_d, c2i_d : std_logic_vector(7 downto 0);
+    signal c1o_v, c1o_r, c1i_v, c1i_r, c2o_v, c2o_r, c2i_v, c2i_r : std_logic;
+    signal emu_reset, link_up : std_logic;
+    signal c1_baud   : std_logic_vector(15 downto 0);
+    signal sb_addr   : std_logic_vector(14 downto 0);
+    signal sb_wdata  : std_logic_vector(7 downto 0);
+    signal sb_we, sb_re : std_logic;
+    signal sb_rdata  : std_logic_vector(7 downto 0) := (others => '0');
+
+    -- Sideband example: 256-byte scratch RAM at host address 0x8000-0x80FF.
+    -- Add your own registers/memories here, decoding sb_addr.
+    type scratch_t is array (0 to 255) of std_logic_vector(7 downto 0);
+    signal scratch : scratch_t := (others => (others => '0'));
+
+    signal emu_rst : std_logic;
+    -- activity LEDs stay on for 150 ms, the heartbeat toggles every 625 ms
+    constant ACT_CYC : positive := positive'(maximum(1, CLK_HZ / 6));
+    constant HB_CYC  : positive := positive'(maximum(1, CLK_HZ / 8 * 5));
+    signal act1, act2, act3 : natural range 0 to ACT_CYC := 0;
+    signal hb     : natural range 0 to HB_CYC - 1 := 0;
+    signal hb_led : std_logic := '0';
+begin
+    process (clk) begin
+        if rising_edge(clk) then
+            bsync <= bsync(0) & btn_rst;
+            if bsync(1) = '1' then por <= POR_CYC;
+            elsif por /= 0 then por <= por - 1;
+            end if;
+        end if;
+    end process;
+    rst <= '1' when por /= 0 else '0';
+
+    process (clk) begin
+        if rising_edge(clk) then
+            if sb_we = '1' and sb_addr(14 downto 8) = "0000000" then
+                scratch(to_integer(unsigned(sb_addr(7 downto 0)))) <= sb_wdata;
+            end if;
+            if sb_re = '1' then
+                if sb_addr(14 downto 8) = "0000000" then
+                    sb_rdata <= scratch(to_integer(unsigned(sb_addr(7 downto 0))));
+                else
+                    sb_rdata <= x"00";
+                end if;
+            end if;
+        end if;
+    end process;
+
+    u_bridge : entity work.kvm_bridge
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD)
+        port map (
+            clk => clk, rst => rst, uart_rx => uart_rx, uart_tx => uart_tx,
+            keys => keys, disp_addr => disp_addr, disp_data => disp_data,
+            c1_out_data => c1o_d, c1_out_valid => c1o_v, c1_out_ready => c1o_r,
+            c1_in_data  => c1i_d, c1_in_valid  => c1i_v, c1_in_ready  => c1i_r,
+            c2_out_data => c2o_d, c2_out_valid => c2o_v, c2_out_ready => c2o_r,
+            c2_in_data  => c2i_d, c2_in_valid  => c2i_v, c2_in_ready  => c2i_r,
+            sb_addr => sb_addr, sb_wdata => sb_wdata, sb_we => sb_we, sb_re => sb_re,
+            sb_rdata => sb_rdata, sb_ok_w => '1', sb_ok_r => '1',
+            emu_reset => emu_reset, c1_baud => c1_baud, link_up => link_up);
+
+    emu_rst <= rst or emu_reset;
+    u_emu : entity work.pc1500_emu
+        generic map (CLK_HZ => CLK_HZ)
+        port map (
+            clk => clk, rst => emu_rst, keys => keys,
+            disp_addr => disp_addr, disp_data => disp_data,
+            c1_rx_data => c1o_d, c1_rx_valid => c1o_v, c1_rx_ready => c1o_r,
+            c1_tx_data => c1i_d, c1_tx_valid => c1i_v, c1_tx_ready => c1i_r,
+            c2_rx_data => c2o_d, c2_rx_valid => c2o_v, c2_rx_ready => c2o_r,
+            c2_tx_data => c2i_d, c2_tx_valid => c2i_v, c2_tx_ready => c2i_r);
+
+    -- LEDs (on = 0): 0 link up, 1 any key held, 2 host->console activity,
+    -- 3 console->host activity, 4 aux activity, 5 heartbeat
+    process (clk) begin
+        if rising_edge(clk) then
+            if hb = HB_CYC - 1 then hb <= 0; hb_led <= not hb_led; else hb <= hb + 1; end if;
+            if c1o_v = '1' and c1o_r = '1' then act1 <= ACT_CYC;
+            elsif act1 /= 0 then act1 <= act1 - 1; end if;
+            if c1i_v = '1' and c1i_r = '1' then act2 <= ACT_CYC;
+            elsif act2 /= 0 then act2 <= act2 - 1; end if;
+            if (c2o_v = '1' and c2o_r = '1') or (c2i_v = '1' and c2i_r = '1') then act3 <= ACT_CYC;
+            elsif act3 /= 0 then act3 <= act3 - 1; end if;
+        end if;
+    end process;
+    led(0) <= not link_up;
+    led(1) <= '0' when keys /= (keys'range => '0') else '1';
+    led(2) <= '0' when act1 /= 0 else '1';
+    led(3) <= '0' when act2 /= 0 else '1';
+    led(4) <= '0' when act3 /= 0 else '1';
+    led(5) <= not hb_led;
+end architecture;

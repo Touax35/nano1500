@@ -1,0 +1,26 @@
+#!/bin/sh
+# Synthesises nano_top for the Tang Nano 20K: GHDL --synth to Verilog, then Yosys synth_gowin.
+# Writes build/nano_top.json (for nextpnr-himbaechel, see board/Makefile) and prints the cell counts.
+# Needs GHDL (GHDL=), Yosys, and the cpu5801 sources (CPU5801_DIR, default ../cpu5801).
+set -eu
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$HERE/.." && pwd)
+GHDL=${GHDL:-$(command -v ghdl || echo /Users/lionel/ghdl/bin/ghdl)}
+CPU5801_DIR=${CPU5801_DIR:-$ROOT/cpu5801}
+R=$ROOT/pc1500/components/rtl
+K=$ROOT/kvm1500/vhdl/rtl
+B=${BUILD:-$HERE/build}/syn
+mkdir -p "$B/cpu5801"
+for f in lh5801_Pack lh5801_ISA_pkg lh5801_Reg lh5801_ALU lh5801_MCode lh5801; do
+    "$GHDL" -a --std=08 -frelaxed --work=cpu5801 --workdir="$B/cpu5801" "$CPU5801_DIR/src/$f.vhd"
+done
+"$GHDL" -a --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" \
+    $R/SC618128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/TC50H001F.vhd \
+    $R/TC40H138.vhd $R/TC40H139.vhd $R/HM6116.vhd $R/TC5514.vhd $R/SC882G.vhd $R/SC618128F.vhd \
+    $R/LF8082GE.vhd $R/uPD4990AC_core.vhd $R/uPD4990AC.vhd $R/LH5801_core.vhd $R/LH5801.vhd \
+    $ROOT/pc1500/devices/pc1500/rtl/PC1500_core.vhd \
+    $K/kvm_pkg.vhd $K/uart_rx.vhd $K/uart_tx.vhd $K/sync_fifo.vhd $K/frame_rx.vhd $K/frame_tx.vhd \
+    $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd $HERE/rtl/pc1500_emu.vhd $HERE/rtl/nano_top.vhd
+"$GHDL" --synth --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" --out=verilog nano_top > "$B/nano_top.v"
+yosys -q -l "$B/yosys.log" -p "read_verilog $B/nano_top.v; synth_gowin -top nano_top -json $HERE/build/nano_top.json"
+grep -E "^ +[0-9]+ +(LUT|ALU|DFF|RAM|BSRAM|SP|DP|MUX)|Number of cells|LUT4|DFF|ALU|BSRAM|RAM16|SP |DPB" "$B/yosys.log" | tail -25
