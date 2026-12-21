@@ -4,3 +4,4 @@ board/nano_pnr.json
 board/nano.fs
 board/nextpnr.log
 .DS_Store
+.venv/

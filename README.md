@@ -41,7 +41,8 @@ Build and load the board:
 
 ```sh
 tools/synth.sh                       # netlist, build/nano_top.json (about 1 minute)
-make -C board load                   # needs nextpnr-himbaechel, gowin_pack, openFPGALoader
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once: pyserial, nextpnr, gowin_pack
+PATH=$PWD/.venv/bin:$PATH make -C board load   # also needs openFPGALoader
 python3 ../kvm1500/host/kvm1500d.py --port /dev/ttyUSB1
 make -C host && host/nano_view       # the window; --headless --bmp FILE --type TEXT for tests
 ```
@@ -53,6 +54,6 @@ The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1
 ## Status
 
 - Checked: the board boots in GHDL behind these ports and shows `NEW0?:CHECK`. ON clears the screen to the prompt. `NEW0` types. `nano_view` runs against `kvm1500/host/fake_fpga.py` and draws its picture.
-- Synthesis (Yosys `synth_gowin`) gives about 10.6K LUT4, 930 ALU and 644 RAM16SDP4 for 20.7K LUTs on the chip. It is not placed or timed here: nextpnr is not installed. The 27 MHz clock may fail timing, because the cpu5801 core has logic loops (see `../pc1500/devices/pc1500/rtl/README.md`).
+- Place and route (nextpnr, `make -C board` with `.venv`) fails. The design has 16853 of 20736 LUT4 (81%) and 644 of 648 RAM16SDP4 (99%), and only 9 of 46 BSRAM. The memories of the board (HM6116, TC5514) and the buffers of the bridge read without a clock, so Yosys builds them from LUT RAM. nextpnr finds no legal place for the last blocks. A fix is to give these memories a clocked read so that they fit in BSRAM, then check the bus timing of the board again. The 27 MHz timing is not known yet, and the cpu5801 core has logic loops (see `../pc1500/devices/pc1500/rtl/README.md`).
 - Not checked on a real board. The window with the real FPGA is not tried either, because there is no board here.
 - Two files of `../pc1500` changed: `components/rtl/SC882G.vhd` (read port) and `devices/pc1500/rtl/PC1500_core.vhd` (generics `CLK_PER_POS` and `HA_DIV`, display port). All new ports and generics have defaults, so the other users are unchanged.

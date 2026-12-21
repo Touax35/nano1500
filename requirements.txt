@@ -1,0 +1,3 @@
+pyserial
+apycula
+yowasp-nextpnr-himbaechel-gowin
