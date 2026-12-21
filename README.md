@@ -43,7 +43,7 @@ Build and load the board:
 tools/synth.sh                       # netlist, build/nano_top.json (about 1 minute)
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once: pyserial, nextpnr, gowin_pack
 PATH=$PWD/.venv/bin:$PATH make -C board load   # also needs openFPGALoader
-python3 ../kvm1500/host/kvm1500d.py --port /dev/ttyUSB1
+python3 ../kvm1500/host/kvm1500d.py       # finds the port; --port to choose
 make -C host && host/nano_view       # the window; --headless --bmp FILE --type TEXT for tests
 ```
 
