@@ -66,6 +66,8 @@ static bool link_open(const char *path)
         return false;
     }
     fcntl(sock, F_SETFL, fcntl(sock, F_GETFL) | O_NONBLOCK);
+    int rb = 1 << 20;
+    setsockopt(sock, SOL_SOCKET, SO_RCVBUF, &rb, sizeof rb);
     return true;
 }
 
@@ -429,6 +431,27 @@ static void write_text(const char *path)
     fclose(f);
 }
 
+/* Redraw at once when the window is exposed or resized. On macOS the main loop does not run
+   during a live resize, so this runs from the event watch and keeps the window painted. */
+static bool redraw_now;
+static bool SDLCALL resize_watch(void *ud, SDL_Event *ev)
+{
+    (void)ud;
+    if (ev->type == SDL_EVENT_WINDOW_EXPOSED || ev->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
+        ev->type == SDL_EVENT_WINDOW_RESIZED) {
+        static Uint64 last;
+        Uint64 t = SDL_GetTicks();
+        redraw_now = true;
+        link_poll();    /* keep reading: the daemon drops a client that does not */
+        if (renderer && SDL_IsMainThread() && t - last >= 30) {
+            last = t;
+            draw();
+            SDL_RenderPresent(renderer);
+        }
+    }
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     const char *path = "/tmp/kvm1500/control.sock", *bmp = NULL, *txt = NULL, *type = NULL;
@@ -467,6 +490,7 @@ int main(int argc, char **argv)
             SDL_SetRenderLogicalPresentation(renderer, VIEW_W, VIEW_H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
             SDL_SetTextInputArea(window, NULL, 0);
             SDL_StartTextInput(window);
+            SDL_AddEventWatch(resize_watch, NULL);
         }
     }
     if (!renderer) {
@@ -521,6 +545,10 @@ int main(int argc, char **argv)
         int on = keys_on();
         if (memcmp(shown, display, DISP_RAM) || held != keys_shown || on != on_shown)
             dirty = true;
+        if (redraw_now) {
+            redraw_now = false;
+            dirty = true;
+        }
         if (dirty) {
             draw();
             SDL_RenderPresent(renderer);
