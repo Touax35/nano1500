@@ -1,10 +1,10 @@
-# Place and route, bitstream and load for the Tang Nano 20K. Same pins as kvm1500/board.
+# Place and route, bitstream and load for the Tang Nano 20K. The pins are in nano.cst.
 # Install: pip install yowasp-nextpnr-himbaechel-gowin apycula     (or native nextpnr-himbaechel)
 # The netlist comes from tools/synth.sh (GHDL --synth, then Yosys synth_gowin).
 NEXTPNR ?= $(shell command -v nextpnr-himbaechel || echo yowasp-nextpnr-himbaechel-gowin)
 DEVICE  = GW2AR-LV18QN88C8/I7
 FAMILY  = GW2A-18C
-CST     = ../../kvm1500/board/tangnano20k.cst
+CST     = nano.cst
 SEED   ?= 1
 
 all: nano.fs

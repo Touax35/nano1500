@@ -22,7 +22,9 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |
 | `tools/hw_ce158.py` | The same sessions on the board, through the serial port of the host. |
+| `tools/hw_vc1541.py` | Test of the disk drives on the board. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
+| `board/nano.cst` | The pins: those of `kvm1500/board/tangnano20k.cst` and the microSD card. |
 
 ## How the pieces connect
 
@@ -91,7 +93,7 @@ A bitstream can hold a program in the extended RAM, so that the board starts wit
 ../pc1500/tools/xram_img.py $PWD/build/cam5801.hex 0000:../forth5801/cam5801/camel58px.bin
 XRAM=1 XRAM_INIT=$PWD/build/cam5801.hex tools/synth.sh
 PATH=$PWD/.venv/bin:$PATH yowasp-nextpnr-himbaechel-gowin --json build/nano_top.json --write build/nano_cam5801_pnr.json \
-    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=../kvm1500/board/tangnano20k.cst --freq 27 --seed 1
+    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=board/nano.cst --freq 27 --seed 1
 PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/nano_cam5801.fs build/nano_cam5801_pnr.json
 ./nano.sh --bitstream $PWD/build/nano_cam5801.fs
 ```
@@ -132,7 +134,7 @@ Build a bitstream with the CE-158 in `build/`, and leave `board/nano.fs` alone. 
 ```sh
 BUILD=$PWD/build/ce158 tools/synth.sh          # run "mkdir -p build/ce158" first
 PATH=$PWD/.venv/bin:$PATH yowasp-nextpnr-himbaechel-gowin --json build/ce158/nano_top.json --write build/ce158/pnr.json \
-    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=../kvm1500/board/tangnano20k.cst --freq 27 --seed 4
+    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=board/nano.cst --freq 27 --seed 4
 PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/ce158/nano_ce158.fs build/ce158/pnr.json
 ./nano.sh --bitstream $PWD/build/ce158/nano_ce158.fs
 ```
@@ -154,6 +156,28 @@ Test on the board. It presses ALL RESET and types `NEW0`, so the BASIC program i
 ## RAM module (CE-155)
 
 The FPGA holds the CE-155: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH, in 4 block RAMs. It is in every build except with `XRAM=1`, because the addresses overlap. `CE155=0 tools/synth.sh` and `CE155=0 tools/test.sh` leave it out. Type `NEW0` after a cold start, so that the ROM measures the memory. `board/nano.fs` can be older than this change. Build a new bitstream to have the module.
+
+## Disk drives (VC 1541)
+
+`VC1541=1 tools/synth.sh` adds two Commodore VC 1541 drives, devices 8 and 9, with disk images on the microSD card of the board. They are not in the default build, and not with `XRAM=1` (too few block RAMs). The device, the card and its tool are described in [../pc1500/devices/vc1541/README.md](../pc1500/devices/vc1541/README.md).
+
+The serial bus of the drives is inside the FPGA. The PC-1500 cannot use it yet, because the interface module is not made. A test port on the sideband can use it: registers at 8200H, a list of bus operations at C000H, received bytes at D000H (see the header of `vc_port.vhd`).
+
+```sh
+mkdir -p build/vc1541
+VC1541=1 BUILD=$PWD/build/vc1541 tools/synth.sh
+PATH=$PWD/.venv/bin:$PATH yowasp-nextpnr-himbaechel-gowin --json build/vc1541/nano_top.json --write build/vc1541/pnr.json \
+    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=board/nano.cst --freq 27 --seed 3
+PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/vc1541/nano_vc1541.fs build/vc1541/pnr.json
+./nano.sh --bitstream $PWD/build/vc1541/nano_vc1541.fs
+```
+
+Test on the board, with `nano.sh` or `kvm1500d.py` running. The second command erases images 0 and 1 of the card:
+
+```sh
+.venv/bin/python tools/hw_vc1541.py --no-card
+.venv/bin/python tools/hw_vc1541.py --image 0 --image2 1
+```
 
 ## Debug block on the sideband
 

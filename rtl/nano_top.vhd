@@ -11,6 +11,7 @@ entity nano_top is
         XRAM   : boolean  := false;    -- true: pc1500_xram_emu (42 KB of extended RAM, as XRAM=1 of Sail)
         CE158  : boolean  := true;     -- the CE-158 on the board (not with XRAM: both use 8000H-9FFFH)
         CE155  : boolean  := true;     -- the CE-155 on the board (not with XRAM: it has that RAM already)
+        VC1541 : boolean  := false;    -- two disk drives on the microSD card (not with XRAM: too few block RAMs)
         XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
     );
     port (
@@ -18,12 +19,18 @@ entity nano_top is
         btn_rst : in  std_logic;                       -- S1, pin 88
         uart_rx : in  std_logic;                       -- from BL616, pin 70
         uart_tx : out std_logic;                       -- to BL616, pin 69
-        led     : out std_logic_vector(5 downto 0)     -- active low, pins 15..20
+        led     : out std_logic_vector(5 downto 0);    -- active low, pins 15..20
+        -- microSD card in SPI mode, pins 81 to 85
+        sd_clk  : out std_logic;
+        sd_cs_n : out std_logic;                       -- DAT3
+        sd_mosi : out std_logic;                       -- CMD
+        sd_miso : in  std_logic                        -- DAT0
     );
 end entity;
 
 architecture rtl of nano_top is
     constant HAS_CE158 : boolean := CE158 and not XRAM;
+    constant HAS_VC1541 : boolean := VC1541 and not XRAM;
     -- Limit of the console pacer of the bridge. The CE-158 takes bytes at the speed of its own
     -- line (up to 4800 baud), so the pacer must be faster than that. The echo keeps the default.
     function pace(slow, fast : natural) return natural is
@@ -49,6 +56,9 @@ architecture rtl of nano_top is
     signal scratch_q : std_logic_vector(7 downto 0) := (others => '0');
     signal dbg_rdata : std_logic_vector(7 downto 0);
     signal dbg_sel, dbg_pos, dbg_rw : std_logic;
+    signal vc_rdata  : std_logic_vector(7 downto 0);
+    signal vc_sel    : std_logic;
+    signal vc_lamps  : std_logic_vector(4 downto 0);
     signal dbg_ad    : std_logic_vector(15 downto 0);
     signal dbg_do    : std_logic_vector(7 downto 0);
     signal dbg_fl    : std_logic_vector(2 downto 0);
@@ -107,10 +117,41 @@ begin
 
     emu_rst <= rst or emu_reset;
     -- Debug registers and bus trace of the board on the sideband (see nano_dbg.vhd)
-    sb_rdata <= dbg_rdata when dbg_sel = '1' else scratch_q;
+    sb_rdata <= dbg_rdata when dbg_sel = '1' else vc_rdata when vc_sel = '1' else scratch_q;
     u_dbg : entity work.nano_dbg
         port map (clk => clk, rst => emu_rst, pos => dbg_pos, ad => dbg_ad, rw => dbg_rw, dq => dbg_do, fl => dbg_fl,
                   sb_addr => sb_addr, sb_we => sb_we, sb_wdata => sb_wdata, sb_re => sb_re, sb_rdata => dbg_rdata, sb_sel => dbg_sel);
+
+    -- Two VC 1541 drives (pc1500/devices/vc1541). The serial bus is inside the FPGA: each line is low
+    -- when a device pulls it. vc_port is the controller for tests, at host addresses 8200H, C000H and
+    -- D000H. The interface module of the PC-1500 will be a second controller on the same lines.
+    g_vc : if HAS_VC1541 generate
+        signal h_atn, h_clk, h_data, h_res, d_clk, d_data : std_logic;
+        signal l_atn, l_clk, l_data, l_res : std_logic;
+        signal img0, img1 : std_logic_vector(7 downto 0);
+        signal img_we     : std_logic;
+    begin
+        l_atn  <= not h_atn;
+        l_clk  <= not (h_clk or d_clk);
+        l_data <= not (h_data or d_data);
+        l_res  <= not h_res;
+        drives : entity work.VC1541
+            generic map (CLK_HZ => CLK_HZ)
+            port map (clk => clk, rst => rst, atn_i => l_atn, clk_i => l_clk, data_i => l_data, reset_i => l_res,
+                      clk_pull => d_clk, data_pull => d_data,
+                      sd_clk => sd_clk, sd_cs_n => sd_cs_n, sd_mosi => sd_mosi, sd_miso => sd_miso,
+                      img0 => img0, img1 => img1, img_we => img_we, lamps => vc_lamps);
+        test_port : entity work.vc_port
+            generic map (CLK_HZ => CLK_HZ)
+            port map (clk => clk, rst => rst, sb_addr => sb_addr, sb_we => sb_we, sb_wdata => sb_wdata,
+                      sb_rdata => vc_rdata, sb_sel => vc_sel, img0 => img0, img1 => img1, img_we => img_we,
+                      lamps => vc_lamps, clk_i => l_clk, data_i => l_data,
+                      atn_pull => h_atn, clk_pull => h_clk, data_pull => h_data, reset_pull => h_res);
+    end generate g_vc;
+    g_no_vc : if not HAS_VC1541 generate
+        vc_rdata <= x"00"; vc_sel <= '0'; vc_lamps <= (others => '0');
+        sd_clk <= '0'; sd_cs_n <= '1'; sd_mosi <= '1';
+    end generate g_no_vc;
 
     g_std : if not XRAM generate
     u_emu : entity work.pc1500_emu
