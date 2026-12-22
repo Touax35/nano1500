@@ -9,6 +9,7 @@ entity nano_top is
         CLK_HZ : positive := 27000000;
         BAUD   : positive := 115200;
         XRAM   : boolean  := false;    -- true: pc1500_xram_emu (42 KB of extended RAM, as XRAM=1 of Sail)
+        CE158  : boolean  := true;     -- the CE-158 on the board (not with XRAM: both use 8000H-9FFFH)
         XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
     );
     port (
@@ -21,6 +22,13 @@ entity nano_top is
 end entity;
 
 architecture rtl of nano_top is
+    constant HAS_CE158 : boolean := CE158 and not XRAM;
+    -- Limit of the console pacer of the bridge. The CE-158 takes bytes at the speed of its own
+    -- line (up to 4800 baud), so the pacer must be faster than that. The echo keeps the default.
+    function pace(slow, fast : natural) return natural is
+    begin
+        if HAS_CE158 then return fast; else return slow; end if;
+    end function;
     -- power-on reset + synchronised button
     constant POR_CYC : positive := CLK_HZ / 1000000 + 16;   -- at least 16 clocks and 1 us
     signal por   : natural range 0 to POR_CYC := POR_CYC;
@@ -82,7 +90,8 @@ begin
     end process;
 
     u_bridge : entity work.kvm_bridge
-        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD)
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD,
+                     C1_BAUD_DEF => pace(2400, 19200), C1_BAUD_MAX => pace(4000, 19200))
         port map (
             clk => clk, rst => rst, uart_rx => uart_rx, uart_tx => uart_tx,
             keys => keys, disp_addr => disp_addr, disp_data => disp_data,
@@ -103,9 +112,9 @@ begin
 
     g_std : if not XRAM generate
     u_emu : entity work.pc1500_emu
-        generic map (CLK_HZ => CLK_HZ)
+        generic map (CLK_HZ => CLK_HZ, CE158_ON => HAS_CE158)
         port map (
-            clk => clk, rst => emu_rst, keys => keys,
+            clk => clk, rst => emu_rst, por => rst, keys => keys,
             disp_addr => disp_addr, disp_data => disp_data,
             c1_rx_data => c1o_d, c1_rx_valid => c1o_v, c1_rx_ready => c1o_r,
             c1_tx_data => c1i_d, c1_tx_valid => c1i_v, c1_tx_ready => c1i_r,

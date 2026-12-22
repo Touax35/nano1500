@@ -8,7 +8,10 @@
 --               the power-on pulse of sdl/tb_pc1500_sdl.vhd.
 --   disp_addr   offset in the display RAM of the Sail layout (00-4F: 7600H, 50-9F: 7700H)
 --   disp_data   the byte. It is read from the RAM of the four SC882G drivers, one clock later.
---   console     echo (the CE-158 serial port is not connected yet)
+--   console     the RS-232 port of a CE-158 (pc1500/devices/ce158) on the 60-pin connector.
+--               RS232_STREAM is the far end of the cable: it follows the baud rate and the format
+--               of SETCOM. CTS, DSR and CD are on. With CE158_ON = false: echo, no CE-158.
+--   por         power-on reset. It is the reset of the CE-158: ALL RESET does not reset it.
 --   aux         loopback
 library ieee;
 use ieee.std_logic_1164.all;
@@ -17,11 +20,13 @@ use ieee.numeric_std.all;
 entity pc1500_emu is
     generic (
         CLK_HZ      : positive := 27000000;
-        POS_HZ      : positive := 1300000      -- pOS rate of the real PC-1500: about 1.3 MHz
+        POS_HZ      : positive := 1300000;     -- pOS rate of the real PC-1500: about 1.3 MHz
+        CE158_ON    : boolean  := true
     );
     port (
         clk         : in  std_logic;
         rst         : in  std_logic;
+        por         : in  std_logic;
         keys        : in  std_logic_vector(87 downto 0);
         disp_addr   : in  std_logic_vector(7 downto 0);
         disp_data   : out std_logic_vector(7 downto 0);
@@ -66,6 +71,12 @@ architecture rtl of pc1500_emu is
     signal key_in  : std_logic_vector(7 downto 0);
     signal on_key  : std_logic;
     signal ddata   : std_logic_vector(7 downto 0);
+
+    -- 60-pin connector
+    signal mod_pos, mod_rw, mod_me1, mod_dme0, mod_pu, mod_pv, mod_die : std_logic;
+    signal mod_ad  : std_logic_vector(15 downto 0);
+    signal mod_do, mod_di : std_logic_vector(7 downto 0);
+    signal ce_int  : std_logic;
 begin
     process (clk) begin
         if rising_edge(clk) then
@@ -82,30 +93,65 @@ begin
     km : entity work.kvm_keymatrix
         port map (keys => keys, pa_drive => pa_drive, key_in => key_in, on_key => on_key);
 
-    -- PB7 is the ON key level; the other lines have weak pull-ups
-    pb_i <= on_key & "1111111";
+    -- Pin values of PB: the driven level, else the ON key level (PB7) or a pull-up. The clock chip
+    -- uPD4990AC drives PB5 (TP, 64 Hz) and PB6 (DATA OUT) through PB_O and PB_OE of the core. The ROM
+    -- times its delays with TP: without it, TERMINAL of the CE-158 waits for ever.
+    pb_i <= (pb_o and pb_oe) or ((on_key & "1111111") and not pb_oe);
 
     board : entity work.PC1500_core
         generic map (CLK_PER_POS => cpp, REG_READ => true, REG_DIN => true)
         port map (
             RESETn => resetn, SYSCLK => clk, XTAL32K => xtal,
             VA => '0', VB => '0', VM => '0', VDIS => '0',
-            BFI => rst, BRQ => '0', MI => '0', HINn => '0', IRQ => '0',
+            BFI => rst, BRQ => '0', MI => ce_int, HINn => '0', IRQ => '0',
             W0 => '0', W1 => '0', CMT_IN => '1',
             KEY_IN => key_in,
             PA_I => pa_i, PA_O => pa_o, PA_OE => pa_oe,
             PB_I => pb_i, PB_O => pb_o, PB_OE => pb_oe,
             PC => pc, CMT_OUT => open, BUZZER => open,
-            MOD_Y0 => open, MOD_Y2 => open, MOD_OD => open, MOD_ME1 => open,
-            MOD_DME0 => open, MOD_DME1 => open, MOD_PU => open, MOD_PV => open,
-            MOD_POS => dbg_pos, MOD_AD => dbg_ad, MOD_RW => dbg_rw, MOD_DO => dbg_do,
+            MOD_Y0 => open, MOD_Y2 => open, MOD_OD => open, MOD_ME1 => mod_me1,
+            MOD_DME0 => mod_dme0, MOD_DME1 => open, MOD_PU => mod_pu, MOD_PV => mod_pv,
+            MOD_POS => mod_pos, MOD_AD => mod_ad, MOD_RW => mod_rw, MOD_DO => mod_do,
+            MOD_DI => mod_di, MOD_DIE => mod_die,
             DISP_A => disp_addr, DISP_D => ddata);
 
     process (clk) begin
         if rising_edge(clk) then disp_data <= ddata; end if;
     end process;
 
-    -- loopbacks
-    c1_tx_data <= c1_rx_data; c1_tx_valid <= c1_rx_valid; c1_rx_ready <= c1_tx_ready;
+    dbg_pos <= mod_pos;
+    dbg_ad  <= mod_ad;
+    dbg_rw  <= mod_rw;
+    dbg_do  <= mod_do;
+
+    -- CE-158 on the connector. Its INT output pulls the INT line up, which is the CPU MI input.
+    g_ce158 : if CE158_ON generate
+        signal txd, rxd, uartclk : std_logic;
+        signal uart_cr : std_logic_vector(7 downto 0);
+    begin
+        ce : entity work.CE158
+            generic map (CLK_HZ => CLK_HZ)
+            port map (
+                clk => clk, RESET => por, PHI_OS => mod_pos,
+                AD => mod_ad, DI => mod_do, DO => mod_di, DOE => mod_die,
+                ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv, PU => mod_pu,
+                INT_I => ce_int, INT_O => ce_int,
+                TXD => txd, RXD => rxd, RTS_O => open, CTS_I => '1', DSR_I => '1', DCD_I => '1', DTR_O => open,
+                DATA => open, STROBE_n => open, BUSY => '1', INIT_n => open,   -- no printer
+                MON_UARTCLK => uartclk, MON_UART_CR => uart_cr);
+        -- c1_tx_ready is not used: a serial line cannot wait. A byte that finds the FIFO of the
+        -- bridge full is lost, and the bridge sets the console overrun bit of STATUS.
+        cable : entity work.RS232_STREAM
+            port map (
+                clk => clk, RESET => por, UARTCLK => uartclk, CR => uart_cr, TXD => txd, RXD => rxd,
+                C2H_DATA => c1_tx_data, C2H_VALID => c1_tx_valid,
+                H2C_DATA => c1_rx_data, H2C_VALID => c1_rx_valid, H2C_READY => c1_rx_ready);
+    end generate g_ce158;
+    g_echo : if not CE158_ON generate
+        mod_di <= (others => '0'); mod_die <= '0'; ce_int <= '0';
+        c1_tx_data <= c1_rx_data; c1_tx_valid <= c1_rx_valid; c1_rx_ready <= c1_tx_ready;
+    end generate g_echo;
+
+    -- loopback
     c2_tx_data <= c2_rx_data; c2_tx_valid <= c2_rx_valid; c2_rx_ready <= c2_tx_ready;
 end architecture;

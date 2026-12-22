@@ -13,7 +13,7 @@
 --               the power-on pulse of sdl/tb_pc1500_sdl.vhd.
 --   disp_addr   offset in the display RAM of the Sail layout (00-4F: 7600H, 50-9F: 7700H)
 --   disp_data   the byte. It is read from the RAM of the four SC882G drivers, one clock later.
---   console     echo (the CE-158 serial port is not connected yet)
+--   console     echo. There is no CE-158 here: its ROM is at 8000H-9FFFH, where the extended RAM is
 --   aux         loopback
 library ieee;
 use ieee.std_logic_1164.all;
@@ -94,8 +94,10 @@ begin
     km : entity work.kvm_keymatrix
         port map (keys => keys, pa_drive => pa_drive, key_in => key_in, on_key => on_key);
 
-    -- PB7 is the ON key level; the other lines have weak pull-ups
-    pb_i <= on_key & "1111111";
+    -- Pin values of PB: the driven level, else the ON key level (PB7) or a pull-up. The clock chip
+    -- uPD4990AC drives PB5 (TP, 64 Hz) and PB6 (DATA OUT) through PB_O and PB_OE of the core. The ROM
+    -- times its delays with TP: without it, TERMINAL of the CE-158 waits for ever.
+    pb_i <= (pb_o and pb_oe) or ((on_key & "1111111") and not pb_oe);
 
     board : entity work.PC1500_core
         generic map (CLK_PER_POS => cpp, REG_READ => true, REG_DIN => true)

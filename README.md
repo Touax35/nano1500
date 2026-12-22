@@ -13,13 +13,15 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 
 | Path | Contents |
 |---|---|
-| `rtl/pc1500_emu.vhd` | Replaces `emu_stub` of the bridge. It holds `PC1500_core` (`../pc1500`), the key matrix (`kvm_keymatrix`), the 32.768 kHz clock of the clock chip and the display read port. |
+| `rtl/pc1500_emu.vhd` | Replaces `emu_stub` of the bridge. It holds the CE-158 (`../pc1500/devices/ce158/rtl`), `PC1500_core` (`../pc1500`), the key matrix (`kvm_keymatrix`), the 32.768 kHz clock of the clock chip and the display read port. |
 | `rtl/pc1500_xram_emu.vhd` | The same board plus `pc1500_xram` (`../pc1500/devices/pc1500_xram`) on the module connector: the VHDL equivalent of `XRAM=1` in Sail. 42 KB of RAM at 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. `forth5801/forthsh` needs it. It has the ports of `pc1500_emu`. |
 | `rtl/nano_top.vhd` | Top level. A copy of `kvm1500_top.vhd` with `pc1500_emu` in place of `emu_stub`. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `host/nano_view.c` | The SDL3 window. It reads the control socket of `kvm1500d.py`. |
 | `nano.sh` | The launcher: loads the bitstream, starts `kvm1500d.py`, opens the window. |
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
+| `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |
+| `tools/hw_ce158.py` | The same sessions on the board, through the serial port of the host. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
 
 ## How the pieces connect
@@ -27,7 +29,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 - Keys. The bridge gives 88 key bits (column * 11 + row). `kvm_keymatrix` turns them into the CPU IN port from the PA lines that the LH5810 drives. Column 0, row 8 is ON/BREAK and goes to LH5810 PB7. ALL RESET is CTRL bit 0 of the bridge. It resets the board, and BFI is high during the reset, as the power-on pulse of the SDL simulation.
 - Screen. The PC-1500 has no separate display memory. The picture is in the RAM of the four SC882G LCD drivers. `SC882G` has a second read-only port (`RD_B`, `RD_Q`), and `PC1500_core` has `DISP_A` and `DISP_D` over it. The bridge reads the 160 bytes in the layout of the Sail emulator (0x00-0x4F is 7600H, 0x50-0x9F is 7700H), which is the layout that `kvm1500d.py` sends to the window.
 - Speed. `pc1500_emu` sets `CLK_PER_POS` so that pOS runs at 1.3 MHz from the 27 MHz clock (20 clocks, 1.35 MHz). The ROM delays and the key scans then run at about the speed of a real PC-1500.
-- Console and aux ports of the bridge are loopbacks. The CE-158 is not connected.
+- CE-158. The board has a CE-158 on its 60-pin connector. Its RS-232 port is the console port of the bridge. See "Serial port" below. The aux port is a loopback.
 
 ## Run
 
@@ -96,6 +98,59 @@ PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/nano_cam5801.fs build/
 
 Do not use `--fill FF` for this kernel. It reads the length cell at 8000H and interprets that text when the cell is not 0, so the RAM there must be 00. In the window press ON, then DEL, then type `NEW` and `CALL &0`. The kernel prints its banner. The first key you type clears the line.
 
+## Serial port (CE-158)
+
+The FPGA holds the CE-158 RTL with its 16 KB ROM. The bytes of its RS-232 port share the USB link with the keys and the screen: each 50 ms request carries up to 32 bytes each way. This is 640 bytes per second, and the fastest CE-158 line (4800 baud) needs 480.
+
+On the host, `kvm1500d.py` makes a pseudo-terminal. `nano.sh` prints its name. The link `build/run/console` always points to it. Programs open it as a serial port:
+
+```sh
+screen build/run/console
+```
+
+On the PC-1500, use the CE-158 commands. `TERMINAL` is a terminal session: wait for the menu, then press F4 ("Ent").
+
+```
+SETDEV PO
+LPRINT 123
+```
+
+- Speed and format. The FPGA follows `SETCOM`. The setting of the host program has no effect.
+- Name in `/dev`. `--serial-link PATH` of `nano.sh` and `kvm1500d.py` adds a second link. A link in `/dev` needs root. The link is to `build/run/console`, so one command after each start of the computer is enough (not tested on macOS):
+
+```sh
+sudo ln -sf "$PWD/build/run/console" /dev/cu.ce158
+```
+
+- Limits. A pseudo-terminal has no modem lines and no break. The CE-158 sees CTS, DSR and CD on. A program that lists the USB serial ports does not list this port. Give it the name.
+- Flow control. XON/XOFF works when the host program sets it (`IXON`). At most 48 bytes wait in the FPGA, and `--console-queue` changes this.
+- ALL RESET does not reset the CE-158, as on the real machine.
+- With `XRAM=1` there is no CE-158: the extended RAM is at the addresses of its ROM (8000H-9FFFH). The console is then an echo. `CE158=0 tools/synth.sh` also leaves it out.
+
+Build a bitstream with the CE-158 in `build/`, and leave `board/nano.fs` alone. If place and route fails, use another seed:
+
+```sh
+BUILD=$PWD/build/ce158 tools/synth.sh          # run "mkdir -p build/ce158" first
+PATH=$PWD/.venv/bin:$PATH yowasp-nextpnr-himbaechel-gowin --json build/ce158/nano_top.json --write build/ce158/pnr.json \
+    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=../kvm1500/board/tangnano20k.cst --freq 27 --seed 4
+PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/ce158/nano_ce158.fs build/ce158/pnr.json
+./nano.sh --bitstream $PWD/build/ce158/nano_ce158.fs
+```
+
+`make -C board` also builds the CE-158, into `board/nano.fs`.
+
+Test in simulation:
+
+```sh
+tools/test_ce158.py          # LPRINT and TERMINAL, compared with Sail
+```
+
+Test on the board. It presses ALL RESET and types `NEW0`, so the BASIC program is lost. `nano.sh` or `kvm1500d.py` must run:
+
+```sh
+.venv/bin/python tools/hw_ce158.py
+```
+
 ## Debug block on the sideband
 
 `rtl/nano_dbg.vhd` keeps a sample of the CPU address bus, R/W and data bus at each pOS period. The registers are on the sideband bus (host addresses 0x8100 and up, the trace at 0x9000, a checksum log at 0xA000). The header of the file lists them. The simulation makes the same samples (`TRACE:` and `CHK:` lines of `build/run.log`), so `tools/trace.py` can compare the board with it:
@@ -117,4 +172,6 @@ This found the first board problem. The board followed the simulation for 392,00
 - Place and route can fail with a hold violation on a derived clock inside the board (the LH5810 runs from pOS). It depends on the placement. Run `make -C board SEED=2` (or another number). Delete `board/nano_pnr.json` and `board/nano.fs` first, because make reuses them.
 - Four files of `../pc1500` changed: `components/rtl/SC882G.vhd` (read port), `components/rtl/HM6116.vhd` and `TC5514.vhd` (generic `REG_READ`), and `devices/pc1500/rtl/PC1500_core.vhd` (generics `CLK_PER_POS`, `HA_DIV`, `REG_READ` and `REG_DIN`, display port). All new ports and generics have defaults, so the other users are unchanged.
 - With `XRAM=1` and forthsh preloaded, the design places and routes: 71% of the LUT4, 40 of 46 BSRAM, 38 MHz for the 27 MHz clock (seed 1). This bitstream was not run on a board.
-- The console and aux ports of the bridge are loopbacks. The CE-158 is not connected.
+- The aux port of the bridge is a loopback.
+- Checked on a Tang Nano 20K with the CE-158 (`tools/hw_ce158.py`): `LPRINT` in the default format, at 2400 8N1 and at 300 7E1, and `TERMINAL` in both directions. The design uses 78% of the LUT4 and 26 of 46 BSRAM. Of the seeds 1 to 3 of the build before, seed 1 failed place and route.
+- The clock chip drives PB5 (TP) and PB6 of the LH5810 on this board. Bitstreams made before the CE-158 was added do not have this, and ROM delays that count TP never end in them.

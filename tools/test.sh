@@ -12,16 +12,18 @@ P=$ROOT/pc1500
 C=$P/components
 B=${BUILD:-$HERE/build}
 mkdir -p "$B/cpu5801"
-ghdl_a() { "$GHDL" -a --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" "$@"; }
+ghdl_a() { "$GHDL" -a -O2 --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" "$@"; }
 for f in lh5801_Pack lh5801_ISA_pkg lh5801_Reg lh5801_ALU lh5801_MCode lh5801; do
-    "$GHDL" -a --std=08 -frelaxed --work=cpu5801 --workdir="$B/cpu5801" "$CPU5801_DIR/src/$f.vhd"
+    "$GHDL" -a -O2 --std=08 -frelaxed --work=cpu5801 --workdir="$B/cpu5801" "$CPU5801_DIR/src/$f.vhd"
 done
 R=$C/rtl
 ghdl_a $R/SC618128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/TC50H001F.vhd \
        $R/TC40H138.vhd $R/TC40H139.vhd $R/HM6116.vhd $R/TC5514.vhd $R/SC882G.vhd $R/SC618128F.vhd \
        $R/LF8082GE.vhd $R/uPD4990AC_core.vhd $R/uPD4990AC.vhd $R/LH5801_core.vhd $R/LH5801.vhd \
        $P/devices/pc1500/rtl/PC1500_core.vhd \
-       $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
+    $R/CDP1854A.vhd $R/HD14569B.vhd $R/../sim/SC613128A07_pkg.vhd $R/SC613128A07.vhd \
+    $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd \
+    $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_pc1500_emu" tb_pc1500_emu 2>&1 | grep -v "ld: warning" || true
 RUN=${1:-100}; KEYS=${2:-}; SKIP=${SKIP:-0}
 XR=false; [ "${XRAM:-0}" = 1 ] && XR=true
@@ -33,6 +35,11 @@ case "${BUS:-}" in *-*) WL="$WL -gBUS_T0=${BUS%-*} -gBUS_T1=${BUS#*-}";; esac
 # LONG=FROM,MS: taps from index FROM (0 = first) hold the key MS milliseconds (default 40)
 case "${LONG:-}" in *,*) WL="$WL -gLONG_FROM=${LONG%,*} -gLONG_MS=${LONG#*,}";; esac
 XI=; [ -n "${XRAM_INIT:-}" ] && XI="-gXRAM_INIT=$XRAM_INIT"   # preload file of the extended RAM, absolute path
+# CLK_HZ: clock of the simulation. Default 27000000, as the board. A lower one is faster (10400000: 8 clocks per pOS)
+WL="$WL -gCLK_HZ=${CLK_HZ:-27000000}"
+# SER_IN=HEX, SER_AT=N: the host sends these bytes to the CE-158 after tap N. GAPS=DIGITS: extra 500 ms steps after each tap
+[ -n "${SER_IN:-}" ] && WL="$WL -gSER_IN=$SER_IN -gSER_AT=${SER_AT:-0}"
+[ -n "${GAPS:-}" ] && WL="$WL -gGAPS=$GAPS"
 [ -n "$KEYS" ] && set -- -gTAPS="$KEYS" -gXRAM=$XR $XI $WL || set -- -gXRAM=$XR $XI $WL
-"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^CHK:\|^WR:\|^BUS:" | python3 "$HERE/tools/show.py"
+"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^SER:\|^CHK:\|^WR:\|^BUS:" | python3 "$HERE/tools/show.py"
 grep -q PASS "$B/run.log"

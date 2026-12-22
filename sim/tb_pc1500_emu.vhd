@@ -3,6 +3,9 @@
 -- runs the ROM for RUN_MS of simulated time, optionally taps keys, and prints the display RAM
 -- as "DISP: <160 hex bytes>" after each step. tools/test.sh decodes the lines.
 --   -gRUN_MS=N    simulated milliseconds before the first picture
+--   -gSER_IN=HEX  bytes that the host sends to the CE-158 (hex digits), after tap SER_AT (0 = first)
+--   -gGAPS=DIGITS one digit a tap: extra time after the tap, in units of 500 ms
+--                 Each byte from the CE-158 prints "SER: <hex>".
 --   -gTAPS=...    keys to tap, as "col row" pairs of one digit each, e.g. "04" = column 0, row 4.
 --                 After each tap the testbench runs TAP_MS and prints a picture.
 library ieee;
@@ -20,6 +23,9 @@ entity tb_pc1500_emu is
         LONG_MS : natural  := 40;
         TAPS    : string   := "";
         XRAM_INIT : string := "";
+        SER_IN  : string   := "";
+        SER_AT  : natural  := 0;
+        GAPS    : string   := "";
         WRLOG   : boolean  := false;   -- log every CPU write in WR_LO to WR_HI as "WR: us addr data"
         BUS_T0  : natural  := 0;       -- with BUS_T1 > 0: log every bus cycle from BUS_T0 to BUS_T1 microseconds as "BUS: us rw addr data"
         BUS_T1  : natural  := 0;
@@ -38,6 +44,7 @@ architecture sim of tb_pc1500_emu is
     signal c1rv, c1rr, c1tv, c1tr, c2rv, c2rr, c2tv, c2tr : std_logic := '0';
     signal c1rd, c1td, c2rd, c2td : std_logic_vector(7 downto 0) := (others => '0');
     signal done : boolean := false;
+    signal ser_go : boolean := false;
     signal dpos, drw : std_logic;
     signal dad : std_logic_vector(15 downto 0);
     signal ddo : std_logic_vector(7 downto 0);
@@ -50,7 +57,7 @@ begin
     g_std : if not XRAM generate
     dut : entity work.pc1500_emu
         generic map (CLK_HZ => CLK_HZ)
-        port map (clk => clk, rst => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
+        port map (clk => clk, rst => rst, por => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
                   c1_rx_data => c1rd, c1_rx_valid => c1rv, c1_rx_ready => c1rr,
                   c1_tx_data => c1td, c1_tx_valid => c1tv, c1_tx_ready => c1tr,
                   c2_rx_data => c2rd, c2_rx_valid => c2rv, c2_rx_ready => c2rr,
@@ -72,6 +79,31 @@ begin
         port map (clk => clk, rst => rst, pos => dpos, ad => dad, rw => drw, dq => ddo,
                   sb_addr => sb_addr, sb_we => '0', sb_wdata => x"00", sb_re => '1', sb_rdata => sb_rdata, sb_sel => dbg_sel);
     c1tr <= '1'; c2tr <= '1';
+
+    -- Host end of the serial stream
+    ser_out : process (clk)
+        variable l : line;
+    begin
+        if rising_edge(clk) and c1tv = '1' then
+            write(l, string'("SER: ")); hwrite(l, c1td); writeline(output, l);
+        end if;
+    end process;
+    ser_send : process
+        function nib(c : character) return natural is
+        begin
+            if c <= '9' then return character'pos(c) - character'pos('0');
+            else return character'pos(c) - character'pos('A') + 10; end if;
+        end function;
+    begin
+        wait until ser_go;
+        for i in 0 to SER_IN'length / 2 - 1 loop
+            c1rd <= std_logic_vector(to_unsigned(16 * nib(SER_IN(SER_IN'left + 2 * i)) + nib(SER_IN(SER_IN'left + 2 * i + 1)), 8));
+            c1rv <= '1';
+            wait until rising_edge(clk) and c1rr = '1';
+        end loop;
+        c1rv <= '0';
+        wait;
+    end process;
 
     -- Optional write log: one line for each CPU write in the window WR_LO to WR_HI (default: the display, 7000H-77FFH), sampled at the rising pOS
     -- as nano_dbg does. Compare it with the writes of the Sail model.
@@ -158,7 +190,13 @@ begin
             if k >= LONG_FROM then wait for LONG_MS * 1 ms; else wait for TAP_MS * 1 ms; end if;
             keys(col * 11 + row) <= '0';
             wait for TAP_MS * 1 ms;
-            wait for 100 ms * 0;
+            if k = SER_AT and SER_IN'length > 0 then ser_go <= true; end if;
+            if k < GAPS'length then
+                case GAPS(GAPS'left + k) is
+                    when '0' to '9' => wait for (character'pos(GAPS(GAPS'left + k)) - 48) * 500 ms;
+                    when others     => wait for 5 sec;
+                end case;
+            end if;
             dump;
         end loop;
         report "PASS";
