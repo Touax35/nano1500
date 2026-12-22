@@ -13,7 +13,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 
 | Path | Contents |
 |---|---|
-| `rtl/pc1500_emu.vhd` | Replaces `emu_stub` of the bridge. It holds the CE-158 (`../pc1500/devices/ce158/rtl`), `PC1500_core` (`../pc1500`), the key matrix (`kvm_keymatrix`), the 32.768 kHz clock of the clock chip and the display read port. |
+| `rtl/pc1500_emu.vhd` | Replaces `emu_stub` of the bridge. It holds the CE-158 (`../pc1500/devices/ce158/rtl`), the CE-155 (`../pc1500/devices/ce155/rtl`), `PC1500_core` (`../pc1500`), the key matrix (`kvm_keymatrix`), the 32.768 kHz clock of the clock chip and the display read port. |
 | `rtl/pc1500_xram_emu.vhd` | The same board plus `pc1500_xram` (`../pc1500/devices/pc1500_xram`) on the module connector: the VHDL equivalent of `XRAM=1` in Sail. 42 KB of RAM at 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. `forth5801/forthsh` needs it. It has the ports of `pc1500_emu`. |
 | `rtl/nano_top.vhd` | Top level. A copy of `kvm1500_top.vhd` with `pc1500_emu` in place of `emu_stub`. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
@@ -151,6 +151,10 @@ Test on the board. It presses ALL RESET and types `NEW0`, so the BASIC program i
 .venv/bin/python tools/hw_ce158.py
 ```
 
+## RAM module (CE-155)
+
+The FPGA holds the CE-155: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH, in 4 block RAMs. It is in every build except with `XRAM=1`, because the addresses overlap. `CE155=0 tools/synth.sh` and `CE155=0 tools/test.sh` leave it out. Type `NEW0` after a cold start, so that the ROM measures the memory. `board/nano.fs` can be older than this change. Build a new bitstream to have the module.
+
 ## Debug block on the sideband
 
 `rtl/nano_dbg.vhd` keeps a sample of the CPU address bus, R/W and data bus at each pOS period. The registers are on the sideband bus (host addresses 0x8100 and up, the trace at 0x9000, a checksum log at 0xA000). The header of the file lists them. The simulation makes the same samples (`TRACE:` and `CHK:` lines of `build/run.log`), so `tools/trace.py` can compare the board with it:
@@ -160,6 +164,12 @@ tools/test.sh 1600                     # the reference run (writes build/run.log
 tools/trace.py chk                     # first 1024-sample window where the board differs, or none
 SKIP=392192 tools/test.sh 400          # then the detail of that window
 tools/trace.py trace --window 383
+```
+
+The block can also wait for an address. The trace then starts at the first read of that address. Each sample also has the PV, PU and DISP pins of the CPU:
+
+```sh
+tools/trace.py trig --at E22C --show 40      # the timer interrupt handler
 ```
 
 This found the first board problem. The board followed the simulation for 392,000 samples and then read a wrong byte from RAM. The cause was the logic loop in the cpu5801 M1 cycle (see `../pc1500/devices/pc1500/rtl/README.md`). It does not glitch in a simulation, but it does in an FPGA. The generic `REG_DIN` of `PC1500_core` puts one register on the data bus to the CPU and removes the loop. `pc1500_emu` sets it.

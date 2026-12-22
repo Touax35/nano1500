@@ -13,8 +13,11 @@
 --   0x810A  LIVE_DO   data bus now
 --   0x810B  LIVE_RW   b0 = R/W ('1' = read)
 --   0x9000  TRACE     4 bytes per sample: AD high, AD low, DO, flags (b0 = R/W). Sample n at
---                     0x9000 + 4 * n.
+--                     0x9000 + 4 * n. Flags b1 = PV, b2 = PU, b3 = DISP (the CPU pins).
 --   0x8110  SKIP      4 bytes, read/write: the trace starts at this pOS period (default 0)
+--   0x8114  TRIG      2 bytes, read/write: trigger address. 0x8116 b0 = 1 turns it on: the trace then
+--                     starts at the first read cycle of this address after a write to STATUS (or
+--                     after a reset), and the trigger sample is sample 0. SKIP is not used.
 --   0xA000  CHKLOG    4 bytes per entry: entry i is the checksum of all samples up to pOS period
 --                     1024 * (i + 1), i = 0..2047. The checksum is chk = rotl (chk, 5) xor sample
 --                     (sample = the 4 trace bytes), from the reset. To find where the board leaves
@@ -37,6 +40,7 @@ entity nano_dbg is
         ad       : in  std_logic_vector(15 downto 0);
         rw       : in  std_logic;
         dq       : in  std_logic_vector(7 downto 0);
+        fl       : in  std_logic_vector(2 downto 0) := "000";   -- DISP, PU, PV
         sb_addr  : in  std_logic_vector(14 downto 0);
         sb_we    : in  std_logic;
         sb_wdata : in  std_logic_vector(7 downto 0);
@@ -60,6 +64,9 @@ architecture rtl of nano_dbg is
     signal in_trace_q, in_reg_q : std_logic := '0';
     signal full    : std_logic;
     signal skip    : unsigned(31 downto 0) := to_unsigned(SKIP_DEF, 32);
+    signal trig    : std_logic_vector(15 downto 0) := (others => '0');
+    signal trig_en : std_logic := '0';
+    signal hit     : std_logic := '0';                    -- the trigger address was seen
     signal chk     : std_logic_vector(31 downto 0) := (others => '0');
     type chklog_t is array (0 to 2047) of std_logic_vector(31 downto 0);
     signal chklog  : chklog_t := (others => (others => '0'));
@@ -72,28 +79,40 @@ begin
     process (clk)
         variable n : natural;
         variable w, c : std_logic_vector(31 downto 0);
+        variable go   : boolean;
     begin
         if rising_edge(clk) then
             pos_q <= pos;
-            if sb_we = '1' and sb_addr(14 downto 5) = "0000001000" then   -- SKIP, 0x0110-0x0113
-                case sb_addr(1 downto 0) is
-                    when "00"   => skip(31 downto 24) <= unsigned(sb_wdata);
-                    when "01"   => skip(23 downto 16) <= unsigned(sb_wdata);
-                    when "10"   => skip(15 downto 8)  <= unsigned(sb_wdata);
-                    when others => skip(7 downto 0)   <= unsigned(sb_wdata);
+            if sb_we = '1' and sb_addr(14 downto 5) = "0000001000" then   -- SKIP, 0x0110-0x0113, TRIG, 0x0114-0x0116
+                case sb_addr(4 downto 0) is
+                    when "10000" => skip(31 downto 24) <= unsigned(sb_wdata);
+                    when "10001" => skip(23 downto 16) <= unsigned(sb_wdata);
+                    when "10010" => skip(15 downto 8)  <= unsigned(sb_wdata);
+                    when "10011" => skip(7 downto 0)   <= unsigned(sb_wdata);
+                    when "10100" => trig(15 downto 8)  <= sb_wdata;
+                    when "10101" => trig(7 downto 0)   <= sb_wdata;
+                    when "10110" => trig_en            <= sb_wdata(0);
+                    when others  => null;
                 end case;
             end if;
             if rst = '1' or (sb_we = '1' and sb_addr = "000000100000000") then
                 wp <= (others => '0');
                 cnt <= (others => '0');
                 chk <= (others => '0');
+                hit <= '0';
             elsif pos = '1' and pos_q = '0' then
-                w := ad & dq & "0000000" & rw;
+                w := ad & dq & "0000" & fl & rw;
                 c := chk(26 downto 0) & chk(31 downto 27);
                 c := c xor w;
                 chk <= c;
                 cnt <= cnt + 1;
-                if full = '0' and cnt >= skip then
+                if trig_en = '1' then
+                    go := hit = '1' or (ad = trig and rw = '1');
+                    if go then hit <= '1'; end if;
+                else
+                    go := cnt >= skip;
+                end if;
+                if full = '0' and go then
                     trace(to_integer(wp(AW - 1 downto 0))) <= w;
                     wp <= wp + 1;
                 end if;
@@ -126,6 +145,9 @@ begin
                 when 17 => reg_q <= std_logic_vector(skip(23 downto 16));
                 when 18 => reg_q <= std_logic_vector(skip(15 downto 8));
                 when 19 => reg_q <= std_logic_vector(skip(7 downto 0));
+                when 20 => reg_q <= trig(15 downto 8);
+                when 21 => reg_q <= trig(7 downto 0);
+                when 22 => reg_q <= "0000000" & trig_en;
                 when others => reg_q <= x"00";
             end case;
         end if;

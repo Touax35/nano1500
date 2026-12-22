@@ -11,6 +11,7 @@
 --   console     the RS-232 port of a CE-158 (pc1500/devices/ce158) on the 60-pin connector.
 --               RS232_STREAM is the far end of the cable: it follows the baud rate and the format
 --               of SETCOM. CTS, DSR and CD are on. With CE158_ON = false: echo, no CE-158.
+--   CE-155      (pc1500/devices/ce155) with CE155_ON: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH.
 --   por         power-on reset. It is the reset of the CE-158: ALL RESET does not reset it.
 --   aux         loopback
 library ieee;
@@ -21,7 +22,8 @@ entity pc1500_emu is
     generic (
         CLK_HZ      : positive := 27000000;
         POS_HZ      : positive := 1300000;     -- pOS rate of the real PC-1500: about 1.3 MHz
-        CE158_ON    : boolean  := true
+        CE158_ON    : boolean  := true;
+        CE155_ON    : boolean  := true         -- the 8 KB RAM module
     );
     port (
         clk         : in  std_logic;
@@ -46,7 +48,8 @@ entity pc1500_emu is
         dbg_pos     : out std_logic;
         dbg_ad      : out std_logic_vector(15 downto 0);
         dbg_rw      : out std_logic;
-        dbg_do      : out std_logic_vector(7 downto 0)
+        dbg_do      : out std_logic_vector(7 downto 0);
+        dbg_fl      : out std_logic_vector(2 downto 0)    -- DISP, PU, PV
     );
 end entity;
 
@@ -77,6 +80,11 @@ architecture rtl of pc1500_emu is
     signal mod_ad  : std_logic_vector(15 downto 0);
     signal mod_do, mod_di : std_logic_vector(7 downto 0);
     signal ce_int  : std_logic;
+    signal mod_y0, mod_od, disp_on : std_logic;
+    signal mod_s   : std_logic_vector(3 downto 1);
+    -- the two modules on the connector: data and enable of each
+    signal d158, d155   : std_logic_vector(7 downto 0);
+    signal oe158, oe155 : std_logic;
 begin
     process (clk) begin
         if rising_edge(clk) then
@@ -109,7 +117,7 @@ begin
             PA_I => pa_i, PA_O => pa_o, PA_OE => pa_oe,
             PB_I => pb_i, PB_O => pb_o, PB_OE => pb_oe,
             PC => pc, CMT_OUT => open, BUZZER => open,
-            MOD_Y0 => open, MOD_Y2 => open, MOD_OD => open, MOD_ME1 => mod_me1,
+            MOD_Y0 => mod_y0, MOD_Y2 => open, MOD_OD => mod_od, MOD_S => mod_s, DISP_ON => disp_on, MOD_ME1 => mod_me1,
             MOD_DME0 => mod_dme0, MOD_DME1 => open, MOD_PU => mod_pu, MOD_PV => mod_pv,
             MOD_POS => mod_pos, MOD_AD => mod_ad, MOD_RW => mod_rw, MOD_DO => mod_do,
             MOD_DI => mod_di, MOD_DIE => mod_die,
@@ -123,6 +131,22 @@ begin
     dbg_ad  <= mod_ad;
     dbg_rw  <= mod_rw;
     dbg_do  <= mod_do;
+    dbg_fl  <= disp_on & mod_pu & mod_pv;
+
+    -- Data of the modules to the board. Their addresses do not overlap.
+    mod_di  <= (d158 and (7 downto 0 => oe158)) or (d155 and (7 downto 0 => oe155));
+    mod_die <= oe158 or oe155;
+
+    -- CE-155. REG_READ as for the RAM of the board: the arrays map to block RAM.
+    g_ce155 : if CE155_ON generate
+        ram : entity work.CE155_core
+            generic map (REG_READ => true)
+            port map (clk => clk, Y0 => mod_y0, DME0 => mod_dme0, S => '1' & mod_s, ODn => mod_od,
+                      RWn => mod_rw, AD => mod_ad, DI => mod_do, DO => d155, DOE => oe155);
+    end generate g_ce155;
+    g_no_ce155 : if not CE155_ON generate
+        d155 <= (others => '0'); oe155 <= '0';
+    end generate g_no_ce155;
 
     -- CE-158 on the connector. Its INT output pulls the INT line up, which is the CPU MI input.
     g_ce158 : if CE158_ON generate
@@ -133,7 +157,7 @@ begin
             generic map (CLK_HZ => CLK_HZ)
             port map (
                 clk => clk, RESET => por, PHI_OS => mod_pos,
-                AD => mod_ad, DI => mod_do, DO => mod_di, DOE => mod_die,
+                AD => mod_ad, DI => mod_do, DO => d158, DOE => oe158,
                 ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv, PU => mod_pu,
                 INT_I => ce_int, INT_O => ce_int,
                 TXD => txd, RXD => rxd, RTS_O => open, CTS_I => '1', DSR_I => '1', DCD_I => '1', DTR_O => open,
@@ -148,7 +172,7 @@ begin
                 H2C_DATA => c1_rx_data, H2C_VALID => c1_rx_valid, H2C_READY => c1_rx_ready);
     end generate g_ce158;
     g_echo : if not CE158_ON generate
-        mod_di <= (others => '0'); mod_die <= '0'; ce_int <= '0';
+        d158 <= (others => '0'); oe158 <= '0'; ce_int <= '0';
         c1_tx_data <= c1_rx_data; c1_tx_valid <= c1_rx_valid; c1_rx_ready <= c1_tx_ready;
     end generate g_echo;
 

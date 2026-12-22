@@ -22,7 +22,7 @@ ghdl_a $R/SC618128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
        $R/LF8082GE.vhd $R/uPD4990AC_core.vhd $R/uPD4990AC.vhd $R/LH5801_core.vhd $R/LH5801.vhd \
        $P/devices/pc1500/rtl/PC1500_core.vhd \
     $R/CDP1854A.vhd $R/HD14569B.vhd $R/../sim/SC613128A07_pkg.vhd $R/SC613128A07.vhd \
-    $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd \
+    $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd $ROOT/pc1500/devices/ce155/rtl/CE155_core.vhd \
     $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_pc1500_emu" tb_pc1500_emu 2>&1 | grep -v "ld: warning" || true
 RUN=${1:-100}; KEYS=${2:-}; SKIP=${SKIP:-0}
@@ -34,6 +34,7 @@ case "${WRLOG:-}" in *-*) WL="$WL -gWR_LO=$((16#${WRLOG%-*})) -gWR_HI=$((16#${WR
 case "${BUS:-}" in *-*) WL="$WL -gBUS_T0=${BUS%-*} -gBUS_T1=${BUS#*-}";; esac
 # LONG=FROM,MS: taps from index FROM (0 = first) hold the key MS milliseconds (default 40)
 case "${LONG:-}" in *,*) WL="$WL -gLONG_FROM=${LONG%,*} -gLONG_MS=${LONG#*,}";; esac
+[ "${CE155:-1}" = 0 ] && WL="$WL -gCE155=false"   # CE155=0: without the CE-155
 XI=; [ -n "${XRAM_INIT:-}" ] && XI="-gXRAM_INIT=$XRAM_INIT"   # preload file of the extended RAM, absolute path
 # CLK_HZ: clock of the simulation. Default 27000000, as the board. A lower one is faster (10400000: 8 clocks per pOS)
 WL="$WL -gCLK_HZ=${CLK_HZ:-27000000}"

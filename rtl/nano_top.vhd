@@ -10,6 +10,7 @@ entity nano_top is
         BAUD   : positive := 115200;
         XRAM   : boolean  := false;    -- true: pc1500_xram_emu (42 KB of extended RAM, as XRAM=1 of Sail)
         CE158  : boolean  := true;     -- the CE-158 on the board (not with XRAM: both use 8000H-9FFFH)
+        CE155  : boolean  := true;     -- the CE-155 on the board (not with XRAM: it has that RAM already)
         XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
     );
     port (
@@ -50,6 +51,7 @@ architecture rtl of nano_top is
     signal dbg_sel, dbg_pos, dbg_rw : std_logic;
     signal dbg_ad    : std_logic_vector(15 downto 0);
     signal dbg_do    : std_logic_vector(7 downto 0);
+    signal dbg_fl    : std_logic_vector(2 downto 0);
 
     -- Sideband example: 256-byte scratch RAM at host address 0x8000-0x80FF.
     -- Add your own registers/memories here, decoding sb_addr.
@@ -107,12 +109,12 @@ begin
     -- Debug registers and bus trace of the board on the sideband (see nano_dbg.vhd)
     sb_rdata <= dbg_rdata when dbg_sel = '1' else scratch_q;
     u_dbg : entity work.nano_dbg
-        port map (clk => clk, rst => emu_rst, pos => dbg_pos, ad => dbg_ad, rw => dbg_rw, dq => dbg_do,
+        port map (clk => clk, rst => emu_rst, pos => dbg_pos, ad => dbg_ad, rw => dbg_rw, dq => dbg_do, fl => dbg_fl,
                   sb_addr => sb_addr, sb_we => sb_we, sb_wdata => sb_wdata, sb_re => sb_re, sb_rdata => dbg_rdata, sb_sel => dbg_sel);
 
     g_std : if not XRAM generate
     u_emu : entity work.pc1500_emu
-        generic map (CLK_HZ => CLK_HZ, CE158_ON => HAS_CE158)
+        generic map (CLK_HZ => CLK_HZ, CE158_ON => HAS_CE158, CE155_ON => CE155)
         port map (
             clk => clk, rst => emu_rst, por => rst, keys => keys,
             disp_addr => disp_addr, disp_data => disp_data,
@@ -120,7 +122,7 @@ begin
             c1_tx_data => c1i_d, c1_tx_valid => c1i_v, c1_tx_ready => c1i_r,
             c2_rx_data => c2o_d, c2_rx_valid => c2o_v, c2_rx_ready => c2o_r,
             c2_tx_data => c2i_d, c2_tx_valid => c2i_v, c2_tx_ready => c2i_r,
-            dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do);
+            dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do, dbg_fl => dbg_fl);
 
     end generate g_std;
 
@@ -134,7 +136,7 @@ begin
             c1_tx_data => c1i_d, c1_tx_valid => c1i_v, c1_tx_ready => c1i_r,
             c2_rx_data => c2o_d, c2_rx_valid => c2o_v, c2_rx_ready => c2o_r,
             c2_tx_data => c2i_d, c2_tx_valid => c2i_v, c2_tx_ready => c2i_r,
-            dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do);
+            dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do, dbg_fl => dbg_fl);
 
     end generate g_xram;
 

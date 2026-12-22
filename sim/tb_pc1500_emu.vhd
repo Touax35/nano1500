@@ -31,6 +31,7 @@ entity tb_pc1500_emu is
         BUS_T1  : natural  := 0;
         WR_LO   : natural  := 16#7000#;
         WR_HI   : natural  := 16#77FF#;
+        CE155   : boolean  := true;    -- the CE-155 on the board (without XRAM)
         XRAM    : boolean  := false    -- true: pc1500_xram_emu (extended RAM of Sail XRAM=1)
     );
 end entity;
@@ -48,6 +49,7 @@ architecture sim of tb_pc1500_emu is
     signal dpos, drw : std_logic;
     signal dad : std_logic_vector(15 downto 0);
     signal ddo : std_logic_vector(7 downto 0);
+    signal dfl : std_logic_vector(2 downto 0);
     signal sb_addr : std_logic_vector(14 downto 0) := (others => '0');
     signal sb_rdata : std_logic_vector(7 downto 0);
     signal dbg_sel : std_logic;
@@ -56,13 +58,13 @@ begin
 
     g_std : if not XRAM generate
     dut : entity work.pc1500_emu
-        generic map (CLK_HZ => CLK_HZ)
+        generic map (CLK_HZ => CLK_HZ, CE155_ON => CE155)
         port map (clk => clk, rst => rst, por => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
                   c1_rx_data => c1rd, c1_rx_valid => c1rv, c1_rx_ready => c1rr,
                   c1_tx_data => c1td, c1_tx_valid => c1tv, c1_tx_ready => c1tr,
                   c2_rx_data => c2rd, c2_rx_valid => c2rv, c2_rx_ready => c2rr,
                   c2_tx_data => c2td, c2_tx_valid => c2tv, c2_tx_ready => c2tr,
-                  dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo);
+                  dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo, dbg_fl => dfl);
     end generate g_std;
     g_xram : if XRAM generate
     dut_x : entity work.pc1500_xram_emu
@@ -72,11 +74,11 @@ begin
                   c1_tx_data => c1td, c1_tx_valid => c1tv, c1_tx_ready => c1tr,
                   c2_rx_data => c2rd, c2_rx_valid => c2rv, c2_rx_ready => c2rr,
                   c2_tx_data => c2td, c2_tx_valid => c2tv, c2_tx_ready => c2tr,
-                  dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo);
+                  dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo, dbg_fl => dfl);
     end generate g_xram;
     dbg : entity work.nano_dbg
         generic map (SKIP_DEF => SKIP)
-        port map (clk => clk, rst => rst, pos => dpos, ad => dad, rw => drw, dq => ddo,
+        port map (clk => clk, rst => rst, pos => dpos, ad => dad, rw => drw, dq => ddo, fl => dfl,
                   sb_addr => sb_addr, sb_we => '0', sb_wdata => x"00", sb_re => '1', sb_rdata => sb_rdata, sb_sel => dbg_sel);
     c1tr <= '1'; c2tr <= '1';
 

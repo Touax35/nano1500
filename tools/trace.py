@@ -4,6 +4,8 @@
   tools/trace.py chk   [--sim build/run.log]     find the first 1024-sample window that differs
   tools/trace.py trace [--sim build/run.log] [--window I] [--show N]
                                                     compare the samples of window I (default 0)
+  tools/trace.py trig --at ADDR [--wait S] [--show N]
+                                                    print the samples from the next read of ADDR (hex)
 
 The simulation side is the "TRACE:" and "CHK:" lines that tools/test.sh writes to build/run.log.
 For "trace --window I" run the simulation with SKIP=$((I*1024)) tools/test.sh 1600 first. The
@@ -68,14 +70,41 @@ def do_trace(a):
     main_trace(a)
 
 
+def do_trig(a):
+    """Arm the trigger, wait for it, print the samples with the PV, PU and DISP pins, turn it off."""
+    write(a.sock, 0x8114, [a.at >> 8, a.at & 0xFF, 1])
+    write(a.sock, 0x8100, [0])
+    end = time.time() + a.wait
+    n = 0
+    while time.time() < end and n < min(a.show, 1024):
+        st = read(a.sock, 0x8100, 4)
+        n = st[2] << 8 | st[3]
+        time.sleep(0.05)
+    write(a.sock, 0x8116, [0])
+    n = min(n, a.show, 1024)
+    if not n:
+        sys.exit("no read of %04X in %g s" % (a.at, a.wait))
+    raw = read(a.sock, 0x9000, 4 * n)
+    print("sample  AD   DO  RW PV PU DISP")
+    for i in range(n):
+        h, l, d, f = raw[4 * i:4 * i + 4]
+        print("%6d  %04X %02X  %d  %d  %d  %d" % (i, h << 8 | l, d, f & 1, f >> 1 & 1, f >> 2 & 1, f >> 3 & 1))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", nargs="?", default="trace", choices=["chk", "trace"])
+    ap.add_argument("mode", nargs="?", default="trace", choices=["chk", "trace", "trig"])
     ap.add_argument("--window", type=int, default=0)
     ap.add_argument("--sock", default=os.path.join(HERE, "..", "build", "run", "control.sock"))
     ap.add_argument("--sim", default=os.path.join(HERE, "..", "build", "run.log"))
     ap.add_argument("--show", type=int, default=24)
+    ap.add_argument("--at", type=lambda x: int(x, 16), help="trig: trigger address, hex")
+    ap.add_argument("--wait", type=float, default=10, help="trig: seconds to wait")
     a = ap.parse_args()
+    if a.mode == "trig":
+        if a.at is None:
+            ap.error("trig needs --at ADDR")
+        return do_trig(a)
     if a.mode == "chk":
         return do_chk(a)
     if a.window:

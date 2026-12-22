@@ -47,7 +47,8 @@ entity pc1500_xram_emu is
         dbg_pos     : out std_logic;
         dbg_ad      : out std_logic_vector(15 downto 0);
         dbg_rw      : out std_logic;
-        dbg_do      : out std_logic_vector(7 downto 0)
+        dbg_do      : out std_logic_vector(7 downto 0);
+        dbg_fl      : out std_logic_vector(2 downto 0)    -- DISP, PU, PV
     );
 end entity;
 
@@ -111,7 +112,7 @@ begin
             PB_I => pb_i, PB_O => pb_o, PB_OE => pb_oe,
             PC => pc, CMT_OUT => open, BUZZER => open,
             MOD_Y0 => mod_y0, MOD_Y2 => mod_y2, MOD_OD => mod_od, MOD_ME1 => open,
-            MOD_DME0 => mod_dme0, MOD_DME1 => open, MOD_PU => open, MOD_PV => open,
+            MOD_DME0 => mod_dme0, MOD_DME1 => open, MOD_PU => dbg_fl(1), MOD_PV => dbg_fl(0), DISP_ON => dbg_fl(2),
             MOD_POS => dbg_pos, MOD_AD => mod_ad, MOD_RW => mod_rw, MOD_DO => mod_do,
             MOD_DI => mod_di, MOD_DIE => mod_die,
             DISP_A => disp_addr, DISP_D => ddata);
