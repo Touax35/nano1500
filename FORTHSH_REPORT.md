@@ -30,7 +30,6 @@ Debug tools added along the way:
 
 - `nano/tools/text.py` decodes the display RAM lines of `build/run.log` into text, with the character table of the system ROM.
 - `nano/tools/test.sh` takes these options: `XRAM`, `XRAM_INIT`, `WRLOG=LO-HI` (log CPU writes in a window, with the time in microseconds), `BUS=T0-T1` (log every bus cycle in a time window), and `LONG=FROM,MS` (hold some keys longer).
-- `sail5801/src/c/cpu_mem.c` had a small write trace for the comparison with Sail. It is reverted.
 
 ## Findings
 
