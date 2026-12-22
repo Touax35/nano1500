@@ -81,6 +81,21 @@ After a cold start the PC-1500 shows `NEW0?:CHECK`. Press F12 (ON), then Delete 
 
 The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1-F11, arrows, Enter, Space, Backspace, F12 for ON/BREAK, Shift+F12 for OFF, Ctrl+F12 for ALL RESET. Each key is a tap of 60 ms down and 60 ms up, because the ROM needs a key to be down for 24 scans. A mouse click presses a key.
 
+## Firmware bitstream with a program in the RAM
+
+A bitstream can hold a program in the extended RAM, so that the board starts with it. The steps for the bare CamelForth kernel (`../forth5801/cam5801/camel58px.bin`) are these. They write to `build/` and leave `board/nano.fs` alone.
+
+```sh
+../pc1500/tools/xram_img.py $PWD/build/cam5801.hex 0000:../forth5801/cam5801/camel58px.bin
+XRAM=1 XRAM_INIT=$PWD/build/cam5801.hex tools/synth.sh
+PATH=$PWD/.venv/bin:$PATH yowasp-nextpnr-himbaechel-gowin --json build/nano_top.json --write build/nano_cam5801_pnr.json \
+    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=../kvm1500/board/tangnano20k.cst --freq 27 --seed 1
+PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/nano_cam5801.fs build/nano_cam5801_pnr.json
+./nano.sh --bitstream $PWD/build/nano_cam5801.fs
+```
+
+Do not use `--fill FF` for this kernel. It reads the length cell at 8000H and interprets that text when the cell is not 0, so the RAM there must be 00. In the window press ON, then DEL, then type `NEW` and `CALL &0`. The kernel prints its banner. The first key you type clears the line.
+
 ## Debug block on the sideband
 
 `rtl/nano_dbg.vhd` keeps a sample of the CPU address bus, R/W and data bus at each pOS period. The registers are on the sideband bus (host addresses 0x8100 and up, the trace at 0x9000, a checksum log at 0xA000). The header of the file lists them. The simulation makes the same samples (`TRACE:` and `CHK:` lines of `build/run.log`), so `tools/trace.py` can compare the board with it:
