@@ -16,7 +16,16 @@ entity tb_pc1500_emu is
         RUN_MS  : natural  := 100;
         SKIP    : natural  := 0;       -- first trace sample, in pOS periods
         TAP_MS  : natural  := 40;
-        TAPS    : string   := ""
+        LONG_FROM : natural := 1000;   -- taps from this index (0 = first) hold the key LONG_MS instead of TAP_MS
+        LONG_MS : natural  := 40;
+        TAPS    : string   := "";
+        XRAM_INIT : string := "";
+        WRLOG   : boolean  := false;   -- log every CPU write in WR_LO to WR_HI as "WR: us addr data"
+        BUS_T0  : natural  := 0;       -- with BUS_T1 > 0: log every bus cycle from BUS_T0 to BUS_T1 microseconds as "BUS: us rw addr data"
+        BUS_T1  : natural  := 0;
+        WR_LO   : natural  := 16#7000#;
+        WR_HI   : natural  := 16#77FF#;
+        XRAM    : boolean  := false    -- true: pc1500_xram_emu (extended RAM of Sail XRAM=1)
     );
 end entity;
 
@@ -38,6 +47,7 @@ architecture sim of tb_pc1500_emu is
 begin
     clk <= not clk after PER / 2 when not done;
 
+    g_std : if not XRAM generate
     dut : entity work.pc1500_emu
         generic map (CLK_HZ => CLK_HZ)
         port map (clk => clk, rst => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
@@ -46,11 +56,49 @@ begin
                   c2_rx_data => c2rd, c2_rx_valid => c2rv, c2_rx_ready => c2rr,
                   c2_tx_data => c2td, c2_tx_valid => c2tv, c2_tx_ready => c2tr,
                   dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo);
+    end generate g_std;
+    g_xram : if XRAM generate
+    dut_x : entity work.pc1500_xram_emu
+        generic map (CLK_HZ => CLK_HZ, XRAM_INIT => XRAM_INIT)
+        port map (clk => clk, rst => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
+                  c1_rx_data => c1rd, c1_rx_valid => c1rv, c1_rx_ready => c1rr,
+                  c1_tx_data => c1td, c1_tx_valid => c1tv, c1_tx_ready => c1tr,
+                  c2_rx_data => c2rd, c2_rx_valid => c2rv, c2_rx_ready => c2rr,
+                  c2_tx_data => c2td, c2_tx_valid => c2tv, c2_tx_ready => c2tr,
+                  dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo);
+    end generate g_xram;
     dbg : entity work.nano_dbg
         generic map (SKIP_DEF => SKIP)
         port map (clk => clk, rst => rst, pos => dpos, ad => dad, rw => drw, dq => ddo,
                   sb_addr => sb_addr, sb_we => '0', sb_wdata => x"00", sb_re => '1', sb_rdata => sb_rdata, sb_sel => dbg_sel);
     c1tr <= '1'; c2tr <= '1';
+
+    -- Optional write log: one line for each CPU write in the window WR_LO to WR_HI (default: the display, 7000H-77FFH), sampled at the rising pOS
+    -- as nano_dbg does. Compare it with the writes of the Sail model.
+    buslog_p : if BUS_T1 > 0 generate
+        process (dpos)
+            variable l : line;
+        begin
+            if rising_edge(dpos) and now >= BUS_T0 * 1 us and now <= BUS_T1 * 1 us then
+                write(l, string'("BUS: ")); write(l, (now - BUS_T0 * 1 us) / 1 ns); write(l, string'(" "));
+                write(l, drw); write(l, string'(" ")); hwrite(l, dad); write(l, string'(" ")); hwrite(l, ddo);
+                writeline(output, l);
+            end if;
+        end process;
+    end generate;
+
+    wrlog_p : if WRLOG generate
+        process (dpos)
+            variable l : line;
+        begin
+            if rising_edge(dpos) and drw = '0' and unsigned(dad) >= WR_LO and unsigned(dad) <= WR_HI then
+                write(l, string'("WR: ")); write(l, now / 1 us);   -- us: a count of ns overflows after 2.1 s
+                write(l, string'(" "));
+                hwrite(l, dad); write(l, string'(" ")); hwrite(l, ddo);
+                writeline(output, l);
+            end if;
+        end process;
+    end generate;
 
     process
         procedure dump is
@@ -107,7 +155,7 @@ begin
             row := character'pos(TAPS(TAPS'left + 2 * k + 1)) - 48;
             report "TAP col " & integer'image(col) & " row " & integer'image(row);
             keys(col * 11 + row) <= '1';
-            wait for TAP_MS * 1 ms;
+            if k >= LONG_FROM then wait for LONG_MS * 1 ms; else wait for TAP_MS * 1 ms; end if;
             keys(col * 11 + row) <= '0';
             wait for TAP_MS * 1 ms;
             wait for 100 ms * 0;

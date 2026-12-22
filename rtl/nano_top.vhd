@@ -1,4 +1,4 @@
--- Tang Nano 20K top level: KVM1500 bridge + a PC-1500 board (pc1500_emu).
+-- Tang Nano 20K top level: KVM1500 bridge + a PC-1500 board (pc1500_emu, or pc1500_xram_emu when XRAM).
 -- Copy of kvm1500/vhdl/rtl/kvm1500_top.vhd with pc1500_emu in place of emu_stub.
 library ieee;
 use ieee.std_logic_1164.all;
@@ -7,7 +7,9 @@ use ieee.numeric_std.all;
 entity nano_top is
     generic (
         CLK_HZ : positive := 27000000;
-        BAUD   : positive := 115200
+        BAUD   : positive := 115200;
+        XRAM   : boolean  := false;    -- true: pc1500_xram_emu (42 KB of extended RAM, as XRAM=1 of Sail)
+        XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
     );
     port (
         clk     : in  std_logic;                       -- 27 MHz, pin 4
@@ -99,6 +101,7 @@ begin
         port map (clk => clk, rst => emu_rst, pos => dbg_pos, ad => dbg_ad, rw => dbg_rw, dq => dbg_do,
                   sb_addr => sb_addr, sb_we => sb_we, sb_wdata => sb_wdata, sb_re => sb_re, sb_rdata => dbg_rdata, sb_sel => dbg_sel);
 
+    g_std : if not XRAM generate
     u_emu : entity work.pc1500_emu
         generic map (CLK_HZ => CLK_HZ)
         port map (
@@ -109,6 +112,22 @@ begin
             c2_rx_data => c2o_d, c2_rx_valid => c2o_v, c2_rx_ready => c2o_r,
             c2_tx_data => c2i_d, c2_tx_valid => c2i_v, c2_tx_ready => c2i_r,
             dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do);
+
+    end generate g_std;
+
+    g_xram : if XRAM generate
+    u_emu : entity work.pc1500_xram_emu
+        generic map (CLK_HZ => CLK_HZ, XRAM_INIT => XRAM_INIT)
+        port map (
+            clk => clk, rst => emu_rst, keys => keys,
+            disp_addr => disp_addr, disp_data => disp_data,
+            c1_rx_data => c1o_d, c1_rx_valid => c1o_v, c1_rx_ready => c1o_r,
+            c1_tx_data => c1i_d, c1_tx_valid => c1i_v, c1_tx_ready => c1i_r,
+            c2_rx_data => c2o_d, c2_rx_valid => c2o_v, c2_rx_ready => c2o_r,
+            c2_tx_data => c2i_d, c2_tx_valid => c2i_v, c2_tx_ready => c2i_r,
+            dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do);
+
+    end generate g_xram;
 
     -- LEDs (on = 0): 0 link up, 1 any key held, 2 host->console activity,
     -- 3 console->host activity, 4 aux activity, 5 heartbeat

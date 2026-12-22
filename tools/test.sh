@@ -1,6 +1,7 @@
 #!/bin/sh
 # Elaborates the PC-1500 board behind the bridge ports with GHDL and runs the ROM.
 #   tools/test.sh [RUN_MS [KEYS]]     e.g. tools/test.sh 100 "04"
+#   XRAM=1 tools/test.sh ...          with the extended RAM of Sail XRAM=1 (pc1500_xram_emu)
 # Needs GHDL (GHDL=), and the cpu5801 sources (CPU5801_DIR, default ../cpu5801).
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -20,9 +21,18 @@ ghdl_a $R/SC618128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
        $R/TC40H138.vhd $R/TC40H139.vhd $R/HM6116.vhd $R/TC5514.vhd $R/SC882G.vhd $R/SC618128F.vhd \
        $R/LF8082GE.vhd $R/uPD4990AC_core.vhd $R/uPD4990AC.vhd $R/LH5801_core.vhd $R/LH5801.vhd \
        $P/devices/pc1500/rtl/PC1500_core.vhd \
-       $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
+       $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_pc1500_emu" tb_pc1500_emu 2>&1 | grep -v "ld: warning" || true
 RUN=${1:-100}; KEYS=${2:-}; SKIP=${SKIP:-0}
-[ -n "$KEYS" ] && set -- -gTAPS="$KEYS" || set --
-"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^CHK:" | python3 "$HERE/tools/show.py"
+XR=false; [ "${XRAM:-0}" = 1 ] && XR=true
+WL=; [ -n "${WRLOG:-}" ] && [ "$WRLOG" != 0 ] && WL=-gWRLOG=true
+# WRLOG=1: log the CPU writes to 7000H-77FFH (the display). WRLOG=LO-HI (hex): another window. "WR:" lines of build/run.log.
+case "${WRLOG:-}" in *-*) WL="$WL -gWR_LO=$((16#${WRLOG%-*})) -gWR_HI=$((16#${WRLOG#*-}))";; esac
+# BUS=T0-T1 (microseconds): log every bus cycle in that time ("BUS:" lines of build/run.log)
+case "${BUS:-}" in *-*) WL="$WL -gBUS_T0=${BUS%-*} -gBUS_T1=${BUS#*-}";; esac
+# LONG=FROM,MS: taps from index FROM (0 = first) hold the key MS milliseconds (default 40)
+case "${LONG:-}" in *,*) WL="$WL -gLONG_FROM=${LONG%,*} -gLONG_MS=${LONG#*,}";; esac
+XI=; [ -n "${XRAM_INIT:-}" ] && XI="-gXRAM_INIT=$XRAM_INIT"   # preload file of the extended RAM, absolute path
+[ -n "$KEYS" ] && set -- -gTAPS="$KEYS" -gXRAM=$XR $XI $WL || set -- -gXRAM=$XR $XI $WL
+"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^CHK:\|^WR:\|^BUS:" | python3 "$HERE/tools/show.py"
 grep -q PASS "$B/run.log"

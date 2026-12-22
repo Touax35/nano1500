@@ -14,6 +14,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | Path | Contents |
 |---|---|
 | `rtl/pc1500_emu.vhd` | Replaces `emu_stub` of the bridge. It holds `PC1500_core` (`../pc1500`), the key matrix (`kvm_keymatrix`), the 32.768 kHz clock of the clock chip and the display read port. |
+| `rtl/pc1500_xram_emu.vhd` | The same board plus `pc1500_xram` (`../pc1500/devices/pc1500_xram`) on the module connector: the VHDL equivalent of `XRAM=1` in Sail. 42 KB of RAM at 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. `forth5801/forthsh` needs it. It has the ports of `pc1500_emu`. |
 | `rtl/nano_top.vhd` | Top level. A copy of `kvm1500_top.vhd` with `pc1500_emu` in place of `emu_stub`. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `host/nano_view.c` | The SDL3 window. It reads the control socket of `kvm1500d.py`. |
@@ -37,6 +38,24 @@ tools/test.sh 1500            # cold start: the picture shows NEW0?:CHECK
 tools/test.sh 1500 "08"       # then tap ON (col 0, row 8)
 tools/test.sh 1500 "0804510645152737"   # ON, DEL, N, E, W, 0, ENTER (col and row digits)
 ```
+
+With the extended RAM (the `XRAM=1` of Sail), set `XRAM=1`. The simulation then runs `pc1500_xram_emu`, and the synthesis sets the generic `XRAM` of `nano_top`:
+
+```sh
+XRAM=1 tools/test.sh 1500
+XRAM=1 tools/synth.sh        # uses 21 more block RAMs than the plain board
+```
+
+To preload the RAM, make a hex file and give it as `XRAM_INIT` (an absolute path). Both scripts take it. The synthesis puts the bytes in the block RAM. For forthsh:
+
+```sh
+../pc1500/tools/xram_img.py $PWD/build/forthsh.hex 0000:../forth5801/forthsh/forthsh.img 8000:../forth5801/forthsh/forthsh.boot
+XRAM=1 XRAM_INIT=$PWD/build/forthsh.hex tools/synth.sh
+```
+
+Use `NEW` in BASIC, not `NEW0`. `NEW0` measures the memory and changes a byte of the image (00C5H in forthsh), so `CALL &0` stops at the banner. The preload also holds the 4000H-47FFH part of the image, which is in the user RAM of the board and not in the XRAM. `pc1500_xram_emu` turns on `S0_SHADOW` for this when a file is given.
+
+Then the board starts with forthsh in memory. Press ON, then DEL, then type `NEW`, then `CALL &0`. The display shows the banner and then the RUN line `0      ok>_`. `2 3 + .` and Enter then give `0      5 ok>_`, as in Sail. The default key hold of 40 ms is long enough. `LONG=FROM,MS` holds the taps from index FROM longer. forthsh does not read the keyboard while it evaluates a line, about 0.3 s for `2 3 + .`, so add idle taps (`18`) after Enter before you type more. Use an image built from the current `forth5801`: older images lose the first key (see `FORTHSH_REPORT.md`, finding 3). The file is a text file of hex bytes, one on each line, line n for address n. See `../pc1500/devices/pc1500_xram/README.md` for the format and its limits.
 
 Load the board and open the window with one command (needs `board/nano.fs` and the `.venv`, see below):
 
@@ -82,4 +101,5 @@ This found the first board problem. The board followed the simulation for 392,00
 - Place and route (nextpnr, `make -C board` with `.venv`) makes `board/nano.fs`: about 58% of the LUT4, 40% of the LUT RAM, 12 to 20 of 46 BSRAM, timing met at 27 MHz. It takes about 10 minutes. The board memories HM6116 and TC5514 have a registered read (generic `REG_READ`) so that they map to block RAM.
 - Place and route can fail with a hold violation on a derived clock inside the board (the LH5810 runs from pOS). It depends on the placement. Run `make -C board SEED=2` (or another number). Delete `board/nano_pnr.json` and `board/nano.fs` first, because make reuses them.
 - Four files of `../pc1500` changed: `components/rtl/SC882G.vhd` (read port), `components/rtl/HM6116.vhd` and `TC5514.vhd` (generic `REG_READ`), and `devices/pc1500/rtl/PC1500_core.vhd` (generics `CLK_PER_POS`, `HA_DIV`, `REG_READ` and `REG_DIN`, display port). All new ports and generics have defaults, so the other users are unchanged.
+- With `XRAM=1` and forthsh preloaded, the design places and routes: 71% of the LUT4, 40 of 46 BSRAM, 38 MHz for the 27 MHz clock (seed 1). This bitstream was not run on a board.
 - The console and aux ports of the bridge are loopbacks. The CE-158 is not connected.
