@@ -8,7 +8,8 @@ sends (message 'D', 160 bytes) and sends the keys as key events (message 'E', on
 The drawing is pc1500_view.c, the key state is pc1500_keys.c, the host key map is the one of
 pc1500/devices/pc1500/sdl/lcd_view.c, so the window looks and types like the one of Sail.
 
-Keys: letters, keypad digits, arrows, F1-F11, Enter, Space, Backspace are PC-1500 keys.
+Keys: letters, keypad digits, arrows, F1-F11, Enter, Space are PC-1500 keys. Delete and
+Backspace are DEL (SHIFT, then LEFT).
 F12 is ON/BREAK. Shift+F12 is OFF. Ctrl+F12 is the ALL RESET switch (CTRL, address 0x0008).
 Other characters type their PC-1500 keys. A mouse click presses the key under it.
 Each key is a tap: down for TAP_DOWN_MS, up for TAP_UP_MS, in order (the ROM needs a key
@@ -229,7 +230,6 @@ static const KeyMapEntry kKeyMap[] = {
     HELD(SDLK_F10, PC1500_SML), HELD(SDLK_F11, PC1500_RCL),
     HELD(SDLK_UP, PC1500_UP), HELD(SDLK_DOWN, PC1500_DOWN),
     HELD(SDLK_LEFT, PC1500_LEFT), HELD(SDLK_RIGHT, PC1500_RIGHT),
-    HELD(SDLK_BACKSPACE, PC1500_LEFT),
     HELD(SDLK_RETURN, PC1500_ENTER), HELD(SDLK_KP_ENTER, PC1500_ENTER),
     HELD(SDLK_SPACE, PC1500_SPACE),
     HELD(SDLK_KP_0, PC1500_0), HELD(SDLK_KP_1, PC1500_1), HELD(SDLK_KP_2, PC1500_2),
@@ -239,6 +239,7 @@ static const KeyMapEntry kKeyMap[] = {
     TAP1(SDLK_TAB, 0, PC1500_SHIFT),
     TAP2(SDLK_INSERT, 0, PC1500_SHIFT, PC1500_RIGHT),
     TAP2(SDLK_DELETE, 0, PC1500_SHIFT, PC1500_LEFT),
+    TAP2(SDLK_BACKSPACE, 0, PC1500_SHIFT, PC1500_LEFT),  /* the Mac "delete" key is DEL too */
 };
 
 static const int kLetter[26] = {

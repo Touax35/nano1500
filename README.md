@@ -83,7 +83,7 @@ make -C host && host/nano_view       # the window; --headless --bmp FILE --type 
 
 After a cold start the PC-1500 shows `NEW0?:CHECK`. Press F12 (ON), then Delete (DEL), then type `NEW0` and Enter.
 
-The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1-F11, arrows, Enter, Space, Backspace, F12 for ON/BREAK, Shift+F12 for OFF, Ctrl+F12 for ALL RESET. Each key is a tap of 60 ms down and 60 ms up, because the ROM needs a key to be down for 24 scans. A mouse click presses a key.
+The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1-F11, arrows, Enter, Space, F12 for ON/BREAK, Shift+F12 for OFF, Ctrl+F12 for ALL RESET. Delete and Backspace are DEL (SHIFT, then ◀), so the Mac "delete" key deletes. Each key is a tap of 60 ms down and 60 ms up, because the ROM needs a key to be down for 24 scans. A mouse click presses a key.
 
 ## Firmware bitstream with a program in the RAM
 
