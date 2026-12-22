@@ -92,11 +92,14 @@ A bitstream can hold a program in the extended RAM, so that the board starts wit
 ```sh
 ../pc1500/tools/xram_img.py $PWD/build/cam5801.hex 0000:../forth5801/cam5801/camel58px.bin
 XRAM=1 XRAM_INIT=$PWD/build/cam5801.hex tools/synth.sh
+rm -f build/nano_cam5801_pnr.json build/nano_cam5801.fs
 PATH=$PWD/.venv/bin:$PATH yowasp-nextpnr-himbaechel-gowin --json build/nano_top.json --write build/nano_cam5801_pnr.json \
-    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=board/nano.cst --freq 27 --seed 1
+    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=board/nano.cst --freq 27 --seed 3 &&
 PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/nano_cam5801.fs build/nano_cam5801_pnr.json
 ./nano.sh --bitstream $PWD/build/nano_cam5801.fs
 ```
+
+Delete the old `build/nano_cam5801_pnr.json` before place and route, and pack only when place and route succeeds (`&&`). When place and route fails, it can still leave a `_pnr.json`, and `gowin_pack` packs a stale or failed design without an error. A failed run ends with `ERROR:` in its output. Seed 1 fails a hold check with this design, as for the CE-158 build (see `board/Makefile`). If seed 3 fails too, try another seed.
 
 Do not use `--fill FF` for this kernel. It reads the length cell at 8000H and interprets that text when the cell is not 0, so the RAM there must be 00. In the window press ON, then DEL, then type `NEW` and `CALL &0`. The kernel prints its banner. The first key you type clears the line.
 
