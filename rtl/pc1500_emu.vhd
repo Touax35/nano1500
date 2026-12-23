@@ -85,6 +85,7 @@ architecture rtl of pc1500_emu is
     signal mod_ad  : std_logic_vector(15 downto 0);
     signal mod_do, mod_di : std_logic_vector(7 downto 0);
     signal ce_int, int158, int150 : std_logic;
+    signal print_sw : std_logic := '1';
     signal mod_y0, mod_od, disp_on : std_logic;
     signal mod_s   : std_logic_vector(3 downto 1);
     -- the two modules on the connector: data and enable of each
@@ -126,7 +127,7 @@ begin
         port map (
             RESETn => resetn, SYSCLK => clk, XTAL32K => xtal,
             VA => '0', VB => '0', VM => '0', VDIS => '0',
-            BFI => rst, BRQ => '0', MI => ce_int, HINn => '0', IRQ => '0',
+            BFI => rst, BRQ => '0', MI => int158, HINn => '0', IRQ => int150,
             W0 => '0', W1 => '0', CMT_IN => '1',
             KEY_IN => key_in,
             PA_I => pa_i, PA_O => pa_o, PA_OE => pa_oe,
@@ -205,7 +206,7 @@ begin
                 AD => mod_ad, DI => mod_do, DO => d150, DOE => oe150,
                 ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv,
                 INT_I => ce_int, INT_O => int150,
-                FEED_KEY => feed_key, LOWBAT => lowbat,
+                FEED_KEY => feed_key, PRINT_SW => print_sw, LOWBAT => lowbat,
                 PA_PIN => pa150, PB_PIN => open, PC_PIN => open,
                 X_POS => xp, Y_POS => yp, X_STEP => px_step, X_DIR => px_dir,
                 Y_STEP => py_step, Y_DIR => py_dir, PEN => pen, COLOR => pcolor, HOME => home_s);
@@ -245,7 +246,7 @@ begin
                 Y_STEP => py_step, Y_DIR => py_dir, PEN => pen, COLOR => pcolor,
                 TX_DATA => c2_tx_data, TX_VALID => c2_tx_valid, TX_READY => c2_tx_ready,
                 RX_DATA => c2_rx_data, RX_VALID => c2_rx_valid, RX_READY => c2_rx_ready,
-                FEED_KEY => feed_key, LOWBAT => lowbat,
+                FEED_KEY => feed_key, PRINT_SW => print_sw, LOWBAT => lowbat,
                 TAPE_TX_DATA => tape_txd, TAPE_TX_VALID => tape_txv,
                 TAPE_RX_DATA => tape_rxd, TAPE_RX_VALID => tape_rxv, RELAY => relay, FILL => fill);
     end generate g_ce150;
