@@ -120,7 +120,9 @@ begin
     -- uPD4990AC drives PB5 (TP, 64 Hz) and PB6 (DATA OUT) through PB_O and PB_OE of the core. The ROM
     -- times its delays with TP: without it, TERMINAL of the CE-158 waits for ever.
     -- PB2 is CMT IN: the tape player of the CE-150 (CE150_cmt) drives it, else it is 1.
-    pb_i <= (pb_o and pb_oe) or ((on_key & "1111" & cmt_in_s & "11") and not pb_oe);
+    -- PB3 is 1 (export model). PB4 is tied to GND on the PC-1500 (service manual). The CE-150 ROM
+    -- reads PB4 to select the first byte of the tape header: 10H when it is 0, 18H when it is 1.
+    pb_i <= (pb_o and pb_oe) or ((on_key & "1101" & cmt_in_s & "11") and not pb_oe);
 
     board : entity work.PC1500_core
         generic map (CLK_PER_POS => cpp, REG_READ => true, REG_DIN => true)
