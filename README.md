@@ -18,6 +18,8 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `rtl/nano_top.vhd` | Top level. A copy of `kvm1500_top.vhd` with `pc1500_emu` in place of `emu_stub`. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `host/nano_view.c` | The SDL3 window. It reads the control socket of `kvm1500d.py`. |
+| `host/nano_paper.c` | The paper of the CE-150. It reads the aux stream `<dir>/aux`, draws the pen in four colors, saves SVG and PNG (key S, or `--svg` and `--png`). Start it with `nano.sh --paper`. Format: `pc1500/devices/ce150/doc/CE150_link.md`. |
+| `tools/test_paper.py` | Test of `nano_paper` with made-up packets |
 | `nano.sh` | The launcher: loads the bitstream, starts `kvm1500d.py`, opens the window. |
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |

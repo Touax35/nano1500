@@ -12,18 +12,23 @@
 --               RS232_STREAM is the far end of the cable: it follows the baud rate and the format
 --               of SETCOM. CTS, DSR and CD are on. With CE158_ON = false: echo, no CE-158.
 --   CE-155      (pc1500/devices/ce155) with CE155_ON: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH.
+--   CE-150      (pc1500/devices/ce150) with CE150_ON: ROM at A000H-BFFFH, LH5811 at B000H. Its INT output
+--               joins the one of the CE-158 on the INT line.
 --   por         power-on reset. It is the reset of the CE-158: ALL RESET does not reset it.
---   aux         loopback
+--   aux         with CE150_ON: the plotter packets of the CE-150 (CE150_link) and the host keys. Else loopback
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use std.textio.all;
 
 entity pc1500_emu is
     generic (
         CLK_HZ      : positive := 27000000;
         POS_HZ      : positive := 1300000;     -- pOS rate of the real PC-1500: about 1.3 MHz
         CE158_ON    : boolean  := true;
-        CE155_ON    : boolean  := true         -- the 8 KB RAM module
+        CE155_ON    : boolean  := true;        -- the 8 KB RAM module
+        PLTLOG      : boolean  := false;       -- simulation: print the plotter as "PLT: us x y home pen color" on each change
+        CE150_ON    : boolean  := true         -- the printer and cassette interface (ROM and LH5811 only, so far)
     );
     port (
         clk         : in  std_logic;
@@ -79,12 +84,14 @@ architecture rtl of pc1500_emu is
     signal mod_pos, mod_rw, mod_me1, mod_dme0, mod_pu, mod_pv, mod_die : std_logic;
     signal mod_ad  : std_logic_vector(15 downto 0);
     signal mod_do, mod_di : std_logic_vector(7 downto 0);
-    signal ce_int  : std_logic;
+    signal ce_int, int158, int150 : std_logic;
     signal mod_y0, mod_od, disp_on : std_logic;
     signal mod_s   : std_logic_vector(3 downto 1);
     -- the two modules on the connector: data and enable of each
-    signal d158, d155   : std_logic_vector(7 downto 0);
-    signal oe158, oe155 : std_logic;
+    signal d158, d155, d150   : std_logic_vector(7 downto 0);
+    signal oe158, oe155, oe150 : std_logic;
+    signal px_step, px_dir, py_step, py_dir, pen, feed_key, lowbat : std_logic;
+    signal pcolor : std_logic_vector(1 downto 0);
 begin
     process (clk) begin
         if rising_edge(clk) then
@@ -134,8 +141,11 @@ begin
     dbg_fl  <= disp_on & mod_pu & mod_pv;
 
     -- Data of the modules to the board. Their addresses do not overlap.
-    mod_di  <= (d158 and (7 downto 0 => oe158)) or (d155 and (7 downto 0 => oe155));
-    mod_die <= oe158 or oe155;
+    mod_di  <= (d158 and (7 downto 0 => oe158)) or (d155 and (7 downto 0 => oe155))
+               or (d150 and (7 downto 0 => oe150));
+    mod_die <= oe158 or oe155 or oe150;
+    -- The INT line is wired-OR: each LH5811 pulls it up.
+    ce_int  <= int158 or int150;
 
     -- CE-155. REG_READ as for the RAM of the board: the arrays map to block RAM.
     g_ce155 : if CE155_ON generate
@@ -159,7 +169,7 @@ begin
                 clk => clk, RESET => por, PHI_OS => mod_pos,
                 AD => mod_ad, DI => mod_do, DO => d158, DOE => oe158,
                 ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv, PU => mod_pu,
-                INT_I => ce_int, INT_O => ce_int,
+                INT_I => ce_int, INT_O => int158,
                 TXD => txd, RXD => rxd, RTS_O => open, CTS_I => '1', DSR_I => '1', DCD_I => '1', DTR_O => open,
                 DATA => open, STROBE_n => open, BUSY => '1', INIT_n => open,   -- no printer
                 MON_UARTCLK => uartclk, MON_UART_CR => uart_cr);
@@ -172,10 +182,51 @@ begin
                 H2C_DATA => c1_rx_data, H2C_VALID => c1_rx_valid, H2C_READY => c1_rx_ready);
     end generate g_ce158;
     g_echo : if not CE158_ON generate
-        d158 <= (others => '0'); oe158 <= '0'; ce_int <= '0';
+        d158 <= (others => '0'); oe158 <= '0'; int158 <= '0';
         c1_tx_data <= c1_rx_data; c1_tx_valid <= c1_rx_valid; c1_rx_ready <= c1_tx_ready;
     end generate g_echo;
 
-    -- loopback
-    c2_tx_data <= c2_rx_data; c2_tx_valid <= c2_rx_valid; c2_rx_ready <= c2_tx_ready;
+    -- CE-150 on the connector.
+    g_ce150 : if CE150_ON generate
+        signal xp, yp : signed(15 downto 0);
+        signal home_s : std_logic;
+    begin
+        pr : entity work.CE150
+            port map (
+                clk => clk, RESET => por, PHI_OS => mod_pos,
+                AD => mod_ad, DI => mod_do, DO => d150, DOE => oe150,
+                ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv,
+                INT_I => ce_int, INT_O => int150,
+                FEED_KEY => feed_key, LOWBAT => lowbat,
+                PA_PIN => open, PB_PIN => open, PC_PIN => open,
+                X_POS => xp, Y_POS => yp, X_STEP => px_step, X_DIR => px_dir,
+                Y_STEP => py_step, Y_DIR => py_dir, PEN => pen, COLOR => pcolor, HOME => home_s);
+        plt : if PLTLOG generate
+        begin
+            process
+                variable l : line;
+            begin
+                loop
+                    wait on xp, yp, pen, pcolor, home_s;
+                    write(l, string'("PLT: ")); write(l, now / 1 us);
+                    write(l, string'(" ")); write(l, to_integer(xp)); write(l, string'(" ")); write(l, to_integer(yp));
+                    write(l, string'(" ")); write(l, home_s); write(l, string'(" ")); write(l, pen);
+                    write(l, string'(" ")); write(l, to_integer(unsigned(pcolor)));
+                    writeline(output, l);
+                end loop;
+            end process;
+        end generate;
+        lk : entity work.CE150_link
+            generic map (FLUSH_CLKS => CLK_HZ / 100)
+            port map (
+                clk => clk, RESET => por, X_STEP => px_step, X_DIR => px_dir,
+                Y_STEP => py_step, Y_DIR => py_dir, PEN => pen, COLOR => pcolor,
+                TX_DATA => c2_tx_data, TX_VALID => c2_tx_valid, TX_READY => c2_tx_ready,
+                RX_DATA => c2_rx_data, RX_VALID => c2_rx_valid, RX_READY => c2_rx_ready,
+                FEED_KEY => feed_key, LOWBAT => lowbat);
+    end generate g_ce150;
+    g_no_ce150 : if not CE150_ON generate
+        d150 <= (others => '0'); oe150 <= '0'; int150 <= '0';
+        c2_tx_data <= c2_rx_data; c2_tx_valid <= c2_rx_valid; c2_rx_ready <= c2_tx_ready;
+    end generate g_no_ce150;
 end architecture;

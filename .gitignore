@@ -6,3 +6,4 @@ board/nano.fs
 board/nextpnr.log
 .DS_Store
 .venv/
+host/nano_paper

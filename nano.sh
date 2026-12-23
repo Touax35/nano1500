@@ -8,6 +8,7 @@
 #     --bitstream F   the bitstream (default board/nano.fs)
 #     --port P        serial port of the BL616 (default: the daemon finds it)
 #     --dir D         folder of the daemon socket (default build/run)
+#     --paper         also open the CE-150 paper window (host/nano_paper) on D/aux
 #     --serial-link P one more link to the serial port of the CE-158, for example /dev/cu.ce158
 #                     (a link in /dev needs root). The port is always at D/console
 #   Options after -- go to nano_view, e.g.  ./nano.sh -- --headless --bmp shot.bmp --seconds 5
@@ -15,10 +16,11 @@
 # (host/nano_view is built if it is missing).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-LOAD=1; FLASH=; BIT=$HERE/board/nano.fs; PORT=; SLINK=; DIR=$HERE/build/run
+LOAD=1; PAPER=0; FLASH=; BIT=$HERE/board/nano.fs; PORT=; SLINK=; DIR=$HERE/build/run
 while [ $# -gt 0 ]; do
     case $1 in
         --no-load) LOAD=0 ;;
+        --paper) PAPER=1 ;;
         --flash) FLASH=-f ;;
         --bitstream) BIT=$2; shift ;;
         --port) PORT=$2; shift ;;
@@ -34,7 +36,7 @@ done
 PY=$HERE/.venv/bin/python
 [ -x "$PY" ] || { echo "no $PY: run  python3 -m venv .venv && .venv/bin/pip install -r requirements.txt" >&2; exit 2; }
 "$PY" -c "import serial" 2>/dev/null || { echo "pyserial is missing in .venv: .venv/bin/pip install -r requirements.txt" >&2; exit 2; }
-[ -x "$HERE/host/nano_view" ] || make -C "$HERE/host" >/dev/null || { echo "cannot build host/nano_view (needs SDL3)" >&2; exit 2; }
+[ -x "$HERE/host/nano_view" ] && { [ "$PAPER" = 0 ] || [ -x "$HERE/host/nano_paper" ]; } || make -C "$HERE/host" >/dev/null || { echo "cannot build host/nano_view (needs SDL3)" >&2; exit 2; }
 
 if [ "$LOAD" = 1 ]; then
     [ -f "$BIT" ] || { echo "no bitstream $BIT: run  PATH=\$PWD/.venv/bin:\$PATH make -C board" >&2; exit 2; }
@@ -52,7 +54,8 @@ DPORT=; [ -n "$PORT" ] && DPORT="--port $PORT"
 # shellcheck disable=SC2086
 "$PY" "$HERE/../kvm1500/host/kvm1500d.py" $DPORT ${SLINK:+--serial-link "$SLINK"} --dir "$DIR" > "$DIR/kvm1500d.log" 2>&1 &
 DAEMON=$!
-trap 'kill $DAEMON 2>/dev/null || true' EXIT INT TERM
+PAPERPID=
+trap 'kill $DAEMON $PAPERPID 2>/dev/null || true' EXIT INT TERM
 
 n=0
 while [ ! -S "$SOCK" ]; do
@@ -65,4 +68,8 @@ sleep 1
     || { echo "the board does not answer (wrong bitstream?)" >&2; exit 1; }
 echo "board ready. Keys: F12 ON, Delete DEL, then type NEW0 and Enter. Close the window to stop."
 echo "CE-158 serial port: ${SLINK:-$DIR/console} -> $(readlink "$DIR/console")"
+if [ "$PAPER" = 1 ]; then
+    "$HERE/host/nano_paper" --in "$DIR/aux" &
+    PAPERPID=$!
+fi
 "$HERE/host/nano_view" --socket "$SOCK" "$@"

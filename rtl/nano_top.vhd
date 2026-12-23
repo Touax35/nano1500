@@ -11,6 +11,7 @@ entity nano_top is
         XRAM   : boolean  := false;    -- true: pc1500_xram_emu (42 KB of extended RAM, as XRAM=1 of Sail)
         CE158  : boolean  := true;     -- the CE-158 on the board (not with XRAM: both use 8000H-9FFFH)
         CE155  : boolean  := true;     -- the CE-155 on the board (not with XRAM: it has that RAM already)
+        CE150  : boolean  := true;     -- the CE-150 on the board (not with XRAM: it uses A000H-BFFFH)
         VC1541 : boolean  := false;    -- two disk drives on the microSD card (not with XRAM: too few block RAMs)
         XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
     );
@@ -30,6 +31,7 @@ end entity;
 
 architecture rtl of nano_top is
     constant HAS_CE158 : boolean := CE158 and not XRAM;
+    constant HAS_CE150 : boolean := CE150 and not XRAM;
     constant HAS_VC1541 : boolean := VC1541 and not XRAM;
     -- Limit of the console pacer of the bridge. The CE-158 takes bytes at the speed of its own
     -- line (up to 4800 baud), so the pacer must be faster than that. The echo keeps the default.
@@ -155,7 +157,7 @@ begin
 
     g_std : if not XRAM generate
     u_emu : entity work.pc1500_emu
-        generic map (CLK_HZ => CLK_HZ, CE158_ON => HAS_CE158, CE155_ON => CE155)
+        generic map (CLK_HZ => CLK_HZ, CE158_ON => HAS_CE158, CE155_ON => CE155, CE150_ON => HAS_CE150)
         port map (
             clk => clk, rst => emu_rst, por => rst, keys => keys,
             disp_addr => disp_addr, disp_data => disp_data,

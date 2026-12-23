@@ -23,11 +23,13 @@ ghdl_a $R/SC613128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
        $P/devices/pc1500/rtl/PC1500_core.vhd \
     $R/CDP1854A.vhd $R/HD14569B.vhd $R/../sim/SC613128A07_pkg.vhd $R/SC613128A07.vhd \
     $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd $ROOT/pc1500/devices/ce155/rtl/CE155_core.vhd \
+    $ROOT/pc1500/devices/ce150/rtl/CE150_rom_pkg.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_rom.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_plotter.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_link.vhd $ROOT/pc1500/devices/ce150/rtl/CE150.vhd \
     $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_pc1500_emu" tb_pc1500_emu 2>&1 | grep -v "ld: warning" || true
 RUN=${1:-100}; KEYS=${2:-}; SKIP=${SKIP:-0}
 XR=false; [ "${XRAM:-0}" = 1 ] && XR=true
-WL=; [ -n "${WRLOG:-}" ] && [ "$WRLOG" != 0 ] && WL=-gWRLOG=true
+WL=; [ -n "${PLTLOG:-}" ] && [ "$PLTLOG" != 0 ] && WL=-gPLTLOG=true
+[ -n "${WRLOG:-}" ] && [ "$WRLOG" != 0 ] && WL="$WL -gWRLOG=true"
 # WRLOG=1: log the CPU writes to 7000H-77FFH (the display). WRLOG=LO-HI (hex): another window. "WR:" lines of build/run.log.
 case "${WRLOG:-}" in *-*) WL="$WL -gWR_LO=$((16#${WRLOG%-*})) -gWR_HI=$((16#${WRLOG#*-}))";; esac
 # BUS=T0-T1 (microseconds): log every bus cycle in that time ("BUS:" lines of build/run.log)
@@ -35,6 +37,7 @@ case "${BUS:-}" in *-*) WL="$WL -gBUS_T0=${BUS%-*} -gBUS_T1=${BUS#*-}";; esac
 # LONG=FROM,MS: taps from index FROM (0 = first) hold the key MS milliseconds (default 40)
 case "${LONG:-}" in *,*) WL="$WL -gLONG_FROM=${LONG%,*} -gLONG_MS=${LONG#*,}";; esac
 [ "${CE155:-1}" = 0 ] && WL="$WL -gCE155=false"   # CE155=0: without the CE-155
+[ "${CE150:-1}" = 0 ] && WL="$WL -gCE150=false"   # CE150=0: without the CE-150
 XI=; [ -n "${XRAM_INIT:-}" ] && XI="-gXRAM_INIT=$XRAM_INIT"   # preload file of the extended RAM, absolute path
 # CLK_HZ: clock of the simulation. Default 27000000, as the board. A lower one is faster (10400000: 8 clocks per pOS)
 WL="$WL -gCLK_HZ=${CLK_HZ:-27000000}"
@@ -42,5 +45,5 @@ WL="$WL -gCLK_HZ=${CLK_HZ:-27000000}"
 [ -n "${SER_IN:-}" ] && WL="$WL -gSER_IN=$SER_IN -gSER_AT=${SER_AT:-0}"
 [ -n "${GAPS:-}" ] && WL="$WL -gGAPS=$GAPS"
 [ -n "$KEYS" ] && set -- -gTAPS="$KEYS" -gXRAM=$XR $XI $WL || set -- -gXRAM=$XR $XI $WL
-"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^SER:\|^CHK:\|^WR:\|^BUS:" | python3 "$HERE/tools/show.py"
+"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^SER:\|^CHK:\|^WR:\|^BUS:\|^AUX:\|^PLT:" | python3 "$HERE/tools/show.py"
 grep -q PASS "$B/run.log"

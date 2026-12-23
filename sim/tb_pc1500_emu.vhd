@@ -26,12 +26,14 @@ entity tb_pc1500_emu is
         SER_IN  : string   := "";
         SER_AT  : natural  := 0;
         GAPS    : string   := "";
+        PLTLOG  : boolean  := false;   -- log the plotter of the CE-150 as "PLT: us x y home pen color" on each change
         WRLOG   : boolean  := false;   -- log every CPU write in WR_LO to WR_HI as "WR: us addr data"
         BUS_T0  : natural  := 0;       -- with BUS_T1 > 0: log every bus cycle from BUS_T0 to BUS_T1 microseconds as "BUS: us rw addr data"
         BUS_T1  : natural  := 0;
         WR_LO   : natural  := 16#7000#;
         WR_HI   : natural  := 16#77FF#;
         CE155   : boolean  := true;    -- the CE-155 on the board (without XRAM)
+        CE150   : boolean  := true;    -- the CE-150 on the board (without XRAM)
         XRAM    : boolean  := false    -- true: pc1500_xram_emu (extended RAM of Sail XRAM=1)
     );
 end entity;
@@ -58,7 +60,7 @@ begin
 
     g_std : if not XRAM generate
     dut : entity work.pc1500_emu
-        generic map (CLK_HZ => CLK_HZ, CE155_ON => CE155)
+        generic map (CLK_HZ => CLK_HZ, CE155_ON => CE155, CE150_ON => CE150, PLTLOG => PLTLOG)
         port map (clk => clk, rst => rst, por => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
                   c1_rx_data => c1rd, c1_rx_valid => c1rv, c1_rx_ready => c1rr,
                   c1_tx_data => c1td, c1_tx_valid => c1tv, c1_tx_ready => c1tr,
@@ -120,6 +122,16 @@ begin
             end if;
         end process;
     end generate;
+
+    -- Aux stream of the CE-150 packets: one "AUX: ns hex" line for each byte.
+    aux_p : process (clk)
+        variable l : line;
+    begin
+        if rising_edge(clk) and c2tv = '1' and c2tr = '1' then
+            write(l, string'("AUX: ")); write(l, now / 1 us); write(l, string'(" ")); hwrite(l, c2td);
+            writeline(output, l);
+        end if;
+    end process;
 
     wrlog_p : if WRLOG generate
         process (dpos)
