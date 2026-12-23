@@ -37,6 +37,8 @@ case "${WRLOG:-}" in *-*) WL="$WL -gWR_LO=$((16#${WRLOG%-*})) -gWR_HI=$((16#${WR
 case "${BUS:-}" in *-*) WL="$WL -gBUS_T0=${BUS%-*} -gBUS_T1=${BUS#*-}";; esac
 # LONG=FROM,MS: taps from index FROM (0 = first) hold the key MS milliseconds (default 40)
 case "${LONG:-}" in *,*) WL="$WL -gLONG_FROM=${LONG%,*} -gLONG_MS=${LONG#*,}";; esac
+# FEED=MS,LEN: the host presses the CE-150 paper feed key at MS ms for LEN ms (default 100)
+case "${FEED:-}" in *,*) WL="$WL -gFEED_MS=${FEED%,*} -gFEED_LEN=${FEED#*,}";; ?*) WL="$WL -gFEED_MS=$FEED";; esac
 [ "${CE155:-1}" = 0 ] && WL="$WL -gCE155=false"   # CE155=0: without the CE-155
 [ "${CE150:-1}" = 0 ] && WL="$WL -gCE150=false"   # CE150=0: without the CE-150
 XI=; [ -n "${XRAM_INIT:-}" ] && XI="-gXRAM_INIT=$XRAM_INIT"   # preload file of the extended RAM, absolute path

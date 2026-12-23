@@ -27,6 +27,8 @@ entity tb_pc1500_emu is
         SER_AT  : natural  := 0;
         GAPS    : string   := "";
         TAPE_LOOP : boolean := false;  -- the host plays back the bytes that CSAVE recorded (CLOAD reads them)
+        FEED_MS : natural  := 0;       -- with FEED_MS > 0: the host presses the paper feed key of the CE-150 (byte A1) at FEED_MS and releases it (A0) FEED_LEN ms later
+        FEED_LEN : natural := 100;
         PLTLOG  : boolean  := false;   -- log the plotter of the CE-150 as "PLT: us x y home pen color" on each change
         WRLOG   : boolean  := false;   -- log every CPU write in WR_LO to WR_HI as "WR: us addr data"
         BUS_T0  : natural  := 0;       -- with BUS_T1 > 0: log every bus cycle from BUS_T0 to BUS_T1 microseconds as "BUS: us rw addr data"
@@ -136,6 +138,24 @@ begin
 
     -- A host for the tape: it keeps the bytes of the packets 81 and sends them back as packets C1 when
     -- the board asks (relay on, play queue under 8). Like tools/ce150tape.py.
+    feed_p : if FEED_MS > 0 and not TAPE_LOOP generate
+        process
+            procedure send(b : std_logic_vector(7 downto 0)) is
+            begin
+                wait until rising_edge(clk);
+                c2rd <= b; c2rv <= '1';
+                wait until rising_edge(clk);
+                c2rv <= '0';
+            end procedure;
+        begin
+            wait for FEED_MS * 1 ms;
+            send(x"A1");
+            wait for FEED_LEN * 1 ms;
+            send(x"A0");
+            wait;
+        end process;
+    end generate;
+
     tape_p : if TAPE_LOOP generate
         process (clk)
             type q_t is array (0 to 4095) of std_logic_vector(7 downto 0);
