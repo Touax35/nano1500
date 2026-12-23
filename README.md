@@ -20,6 +20,8 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `host/nano_view.c` | The SDL3 window. It reads the control socket of `kvm1500d.py`. |
 | `host/nano_paper.c` | The paper of the CE-150. It reads the aux stream `<dir>/aux`, draws the pen in four colors, saves SVG and PNG (key S, or `--svg` and `--png`). Start it with `nano.sh --paper`. Format: `pc1500/devices/ce150/doc/CE150_link.md`. |
 | `tools/test_paper.py` | Test of `nano_paper` with made-up packets |
+| `tools/ce150tape.py` | Hub of the aux stream. It passes plot packets to `nano_paper`, records the cassette to a `.wav` file (`--record`) and plays a `.wav` file back (`--play`). Start it with `nano.sh --tape-record F` or `--tape-play F`. It also converts `.wav` and byte files (`--bin2wav`, `--wav2bin`). |
+| `tools/test_tape.py` | Test of `ce150tape.py`: wav round trip, packets, play feed |
 | `nano.sh` | The launcher: loads the bitstream, starts `kvm1500d.py`, opens the window. |
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |

@@ -23,6 +23,7 @@ def main():
     data += pkt(3, 0, 50, 0)                        # pen up
     data += pkt(3, 1, 30, 30)                       # red diagonal
     data += b"\x05\x06"                             # stray payload bytes: ignored
+    data += bytes([0x81, 0x25, 0x01]) + bytes([0x82, 0x01, 0x03])   # tape packets: the paper skips them
     data += pkt(1, 1, -64, 63)                      # extremes of the 7 bit range, blue
     with tempfile.TemporaryDirectory() as d:
         f, svg, png = (os.path.join(d, n) for n in ("aux.bin", "p.svg", "p.png"))

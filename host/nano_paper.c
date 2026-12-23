@@ -104,6 +104,7 @@ static void feed(uint8_t b) {
     if (b & 0x80) { cur = b; nb = 0; return; }       /* a start byte, also inside a packet: resync */
     if (nb < 0) return;
     if (nb == 0) { pdx = sext7(b); nb = 1; return; }
+    if (cur & 0x0F) { nb = -1; return; }             /* a tape packet (81, 82): not for the paper */
     pen = (cur >> 4) & 1; color = (cur >> 5) & 3;
     move(pdx, sext7(b));
     nb = -1; npackets++;

@@ -92,6 +92,13 @@ architecture rtl of pc1500_emu is
     signal oe158, oe155, oe150 : std_logic;
     signal px_step, px_dir, py_step, py_dir, pen, feed_key, lowbat : std_logic;
     signal pcolor : std_logic_vector(1 downto 0);
+    signal cmt_out : std_logic;
+    signal cmt_in_s : std_logic := '1';
+    signal tape_txd, tape_rxd : std_logic_vector(7 downto 0);
+    signal tape_txv, tape_rxv : std_logic;
+    signal relay : std_logic_vector(1 downto 0);
+    signal fill : unsigned(4 downto 0);
+    signal pa150 : std_logic_vector(7 downto 0);
 begin
     process (clk) begin
         if rising_edge(clk) then
@@ -111,7 +118,8 @@ begin
     -- Pin values of PB: the driven level, else the ON key level (PB7) or a pull-up. The clock chip
     -- uPD4990AC drives PB5 (TP, 64 Hz) and PB6 (DATA OUT) through PB_O and PB_OE of the core. The ROM
     -- times its delays with TP: without it, TERMINAL of the CE-158 waits for ever.
-    pb_i <= (pb_o and pb_oe) or ((on_key & "1111111") and not pb_oe);
+    -- PB2 is CMT IN: the tape player of the CE-150 (CE150_cmt) drives it, else it is 1.
+    pb_i <= (pb_o and pb_oe) or ((on_key & "1111" & cmt_in_s & "11") and not pb_oe);
 
     board : entity work.PC1500_core
         generic map (CLK_PER_POS => cpp, REG_READ => true, REG_DIN => true)
@@ -123,7 +131,7 @@ begin
             KEY_IN => key_in,
             PA_I => pa_i, PA_O => pa_o, PA_OE => pa_oe,
             PB_I => pb_i, PB_O => pb_o, PB_OE => pb_oe,
-            PC => pc, CMT_OUT => open, BUZZER => open,
+            PC => pc, CMT_OUT => cmt_out, BUZZER => open,
             MOD_Y0 => mod_y0, MOD_Y2 => open, MOD_OD => mod_od, MOD_S => mod_s, DISP_ON => disp_on, MOD_ME1 => mod_me1,
             MOD_DME0 => mod_dme0, MOD_DME1 => open, MOD_PU => mod_pu, MOD_PV => mod_pv,
             MOD_POS => mod_pos, MOD_AD => mod_ad, MOD_RW => mod_rw, MOD_DO => mod_do,
@@ -198,11 +206,21 @@ begin
                 ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv,
                 INT_I => ce_int, INT_O => int150,
                 FEED_KEY => feed_key, LOWBAT => lowbat,
-                PA_PIN => open, PB_PIN => open, PC_PIN => open,
+                PA_PIN => pa150, PB_PIN => open, PC_PIN => open,
                 X_POS => xp, Y_POS => yp, X_STEP => px_step, X_DIR => px_dir,
                 Y_STEP => py_step, Y_DIR => py_dir, PEN => pen, COLOR => pcolor, HOME => home_s);
         plt : if PLTLOG generate
         begin
+            process
+                variable l : line;
+            begin
+                loop
+                    wait on cmt_out, pa150;
+                    write(l, string'("CMT: ")); write(l, now / 1 us); write(l, string'(" ")); write(l, cmt_out);
+                    write(l, string'(" ")); write(l, to_integer(unsigned(pa150)));
+                    writeline(output, l);
+                end loop;
+            end process;
             process
                 variable l : line;
             begin
@@ -216,6 +234,10 @@ begin
                 end loop;
             end process;
         end generate;
+        tp : entity work.CE150_cmt
+            port map (clk => clk, RESET => por, PHI_OS => mod_pos, CMT_OUT => cmt_out, CMT_IN => cmt_in_s,
+                      PA => pa150, TXB_DATA => tape_txd, TXB_VALID => tape_txv,
+                      RXB_DATA => tape_rxd, RXB_VALID => tape_rxv, RELAY => relay, FILL => fill);
         lk : entity work.CE150_link
             generic map (FLUSH_CLKS => CLK_HZ / 100)
             port map (
@@ -223,10 +245,12 @@ begin
                 Y_STEP => py_step, Y_DIR => py_dir, PEN => pen, COLOR => pcolor,
                 TX_DATA => c2_tx_data, TX_VALID => c2_tx_valid, TX_READY => c2_tx_ready,
                 RX_DATA => c2_rx_data, RX_VALID => c2_rx_valid, RX_READY => c2_rx_ready,
-                FEED_KEY => feed_key, LOWBAT => lowbat);
+                FEED_KEY => feed_key, LOWBAT => lowbat,
+                TAPE_TX_DATA => tape_txd, TAPE_TX_VALID => tape_txv,
+                TAPE_RX_DATA => tape_rxd, TAPE_RX_VALID => tape_rxv, RELAY => relay, FILL => fill);
     end generate g_ce150;
     g_no_ce150 : if not CE150_ON generate
-        d150 <= (others => '0'); oe150 <= '0'; int150 <= '0';
+        d150 <= (others => '0'); oe150 <= '0'; int150 <= '0'; cmt_in_s <= '1';
         c2_tx_data <= c2_rx_data; c2_tx_valid <= c2_rx_valid; c2_rx_ready <= c2_tx_ready;
     end generate g_no_ce150;
 end architecture;

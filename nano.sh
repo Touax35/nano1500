@@ -8,7 +8,10 @@
 #     --bitstream F   the bitstream (default board/nano.fs)
 #     --port P        serial port of the BL616 (default: the daemon finds it)
 #     --dir D         folder of the daemon socket (default build/run)
-#     --paper         also open the CE-150 paper window (host/nano_paper) on D/aux
+#     --paper         also open the CE-150 paper window (host/nano_paper)
+#     --tape-record F  CSAVE: write the tape to F (.bin raw bytes, or .wav sound) when the relay goes off
+#     --tape-play F    CLOAD: play the tape F (.bin or .wav) when the relay comes on
+#                     (--paper and the tape options start tools/ce150tape.py on D/aux, nano_paper reads D/paper)
 #     --serial-link P one more link to the serial port of the CE-158, for example /dev/cu.ce158
 #                     (a link in /dev needs root). The port is always at D/console
 #   Options after -- go to nano_view, e.g.  ./nano.sh -- --headless --bmp shot.bmp --seconds 5
@@ -16,11 +19,13 @@
 # (host/nano_view is built if it is missing).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-LOAD=1; PAPER=0; FLASH=; BIT=$HERE/board/nano.fs; PORT=; SLINK=; DIR=$HERE/build/run
+LOAD=1; PAPER=0; TREC=; TPLAY=; FLASH=; BIT=$HERE/board/nano.fs; PORT=; SLINK=; DIR=$HERE/build/run
 while [ $# -gt 0 ]; do
     case $1 in
         --no-load) LOAD=0 ;;
         --paper) PAPER=1 ;;
+        --tape-record) TREC=$2; shift ;;
+        --tape-play) TPLAY=$2; shift ;;
         --flash) FLASH=-f ;;
         --bitstream) BIT=$2; shift ;;
         --port) PORT=$2; shift ;;
@@ -55,7 +60,8 @@ DPORT=; [ -n "$PORT" ] && DPORT="--port $PORT"
 "$PY" "$HERE/../kvm1500/host/kvm1500d.py" $DPORT ${SLINK:+--serial-link "$SLINK"} --dir "$DIR" > "$DIR/kvm1500d.log" 2>&1 &
 DAEMON=$!
 PAPERPID=
-trap 'kill $DAEMON $PAPERPID 2>/dev/null || true' EXIT INT TERM
+HUBPID=
+trap 'kill $DAEMON $PAPERPID $HUBPID 2>/dev/null || true' EXIT INT TERM
 
 n=0
 while [ ! -S "$SOCK" ]; do
@@ -68,8 +74,11 @@ sleep 1
     || { echo "the board does not answer (wrong bitstream?)" >&2; exit 1; }
 echo "board ready. Keys: F12 ON, Delete DEL, then type NEW0 and Enter. Close the window to stop."
 echo "CE-158 serial port: ${SLINK:-$DIR/console} -> $(readlink "$DIR/console")"
-if [ "$PAPER" = 1 ]; then
-    "$HERE/host/nano_paper" --in "$DIR/aux" &
-    PAPERPID=$!
+if [ "$PAPER" = 1 ] || [ -n "$TREC" ] || [ -n "$TPLAY" ]; then
+    # one process owns the aux PTY: the hub passes the plot packets on to the paper window
+    "$PY" "$HERE/tools/ce150tape.py" --aux "$DIR/aux" --paper "$DIR/paper" ${TREC:+--record "$TREC"} ${TPLAY:+--play "$TPLAY"} &
+    HUBPID=$!
+    sleep 1
+    [ "$PAPER" = 1 ] && { "$HERE/host/nano_paper" --in "$DIR/paper" & PAPERPID=$!; }
 fi
 "$HERE/host/nano_view" --socket "$SOCK" "$@"

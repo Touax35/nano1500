@@ -26,6 +26,7 @@ entity tb_pc1500_emu is
         SER_IN  : string   := "";
         SER_AT  : natural  := 0;
         GAPS    : string   := "";
+        TAPE_LOOP : boolean := false;  -- the host plays back the bytes that CSAVE recorded (CLOAD reads them)
         PLTLOG  : boolean  := false;   -- log the plotter of the CE-150 as "PLT: us x y home pen color" on each change
         WRLOG   : boolean  := false;   -- log every CPU write in WR_LO to WR_HI as "WR: us addr data"
         BUS_T0  : natural  := 0;       -- with BUS_T1 > 0: log every bus cycle from BUS_T0 to BUS_T1 microseconds as "BUS: us rw addr data"
@@ -132,6 +133,56 @@ begin
             writeline(output, l);
         end if;
     end process;
+
+    -- A host for the tape: it keeps the bytes of the packets 81 and sends them back as packets C1 when
+    -- the board asks (relay on, play queue under 8). Like tools/ce150tape.py.
+    tape_p : if TAPE_LOOP generate
+        process (clk)
+            type q_t is array (0 to 4095) of std_logic_vector(7 downto 0);
+            variable q : q_t;
+            variable qn, qp : natural := 0;
+            variable n : natural := 0;                      -- bytes of the packet seen
+            variable b0, b1 : std_logic_vector(7 downto 0);
+            variable relay : std_logic_vector(1 downto 0) := "00";
+            variable fill : natural := 0;
+            variable wait_clks : natural := 0;
+            variable sidx : natural := 0;                   -- bytes of a C1 packet sent
+            variable cur : std_logic_vector(7 downto 0);
+            variable l : line;
+        begin
+            if rising_edge(clk) then
+                c2rv <= '0';
+                if wait_clks > 0 then wait_clks := wait_clks - 1; end if;
+                if c2tv = '1' and c2tr = '1' then
+                    if c2td(7) = '1' then b0 := c2td; n := 1;
+                    elsif n = 1 then b1 := c2td; n := 2;
+                    elsif n = 2 then
+                        n := 0;
+                        if b0 = x"81" then
+                            q(qn) := c2td(0) & b1(6 downto 0); qn := qn + 1;
+                        elsif b0 = x"82" then
+                            relay := b1(1 downto 0); fill := to_integer(unsigned(c2td(4 downto 0)));
+                            write(l, string'("TAPE: relay ")); write(l, to_integer(unsigned(relay)));
+                            write(l, string'(" fill ")); write(l, fill); write(l, string'(" recorded ")); write(l, qn);
+                            write(l, string'(" played ")); write(l, qp);
+                            writeline(output, l);
+                        end if;
+                    end if;
+                end if;
+                -- send one C1 packet byte by byte
+                if sidx > 0 then
+                    case sidx is
+                        when 1 => c2rd <= '0' & q(qp)(6 downto 0);
+                        when others => c2rd <= "0000000" & q(qp)(7);
+                    end case;
+                    c2rv <= '1';
+                    if sidx = 2 then qp := qp + 1; sidx := 0; wait_clks := CLK_HZ / 1000; else sidx := sidx + 1; end if;
+                elsif relay /= "00" and fill < 8 and qp < qn and wait_clks = 0 then
+                    c2rd <= x"C1"; c2rv <= '1'; sidx := 1; wait_clks := 4;
+                end if;
+            end if;
+        end process;
+    end generate;
 
     wrlog_p : if WRLOG generate
         process (dpos)
