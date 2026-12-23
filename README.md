@@ -18,9 +18,9 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `rtl/nano_top.vhd` | Top level. A copy of `kvm1500_top.vhd` with `pc1500_emu` in place of `emu_stub`. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `host/nano_view.c` | The SDL3 window. It reads the control socket of `kvm1500d.py`. |
-| `host/nano_paper.c` | The paper of the CE-150. It reads the aux stream `<dir>/aux`, draws the pen in four colors, saves SVG and PNG (key S, or `--svg` and `--png`). Start it with `nano.sh --paper`. Format: `pc1500/devices/ce150/doc/CE150_link.md`. |
+| `host/nano_paper.c` | The paper of the CE-150. It reads the aux stream `<dir>/aux`, draws the CE-150 as in the emulator of `sail5801` (same colors and layout, the print area with a margin of one character on each side, pen fixed on the pen line while the paper moves), saves SVG and PNG (key S, or `--svg` and `--png`). The paper is an SVG drawing that librsvg renders (`brew install librsvg`). Hold the mouse on FEED to feed the paper and click PRINT to move that switch. REMOTE is drawn but the RTL has no REMOTE yet. The packets are steps, not positions, and the ROM parks the carriage at X 45 as soon as the board runs, so give `--x 45`. Start it with `nano.sh --paper`, which does this. Format: `pc1500/devices/ce150/doc/CE150_link.md`. |
 | `tools/test_paper.py` | Test of `nano_paper` with made-up packets |
-| `tools/ce150tape.py` | Hub of the aux stream. It passes plot packets to `nano_paper`, records the cassette to a `.wav` file (`--record`) and plays a `.wav` file back (`--play`). Start it with `nano.sh --tape-record F` or `--tape-play F`. It also converts `.wav` and byte files (`--bin2wav`, `--wav2bin`). |
+| `tools/ce150tape.py` | Hub of the aux stream. It passes plot packets to `nano_paper`, and the FEED and PRINT bytes of `nano_paper` to the board, records the cassette to a `.wav` file (`--record`) and plays a `.wav` file back (`--play`). Start it with `nano.sh --tape-record F` or `--tape-play F`. It also converts `.wav` and byte files (`--bin2wav`, `--wav2bin`). |
 | `tools/test_tape.py` | Test of `ce150tape.py`: wav round trip, packets, play feed |
 | `nano.sh` | The launcher: loads the bitstream, starts `kvm1500d.py`, opens the window. |
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
@@ -86,6 +86,10 @@ make -C host && host/nano_view       # the window; --headless --bmp FILE --type 
 ```
 
 After a cold start the PC-1500 shows `NEW0?:CHECK`. Press F12 (ON), then Delete (DEL), then type `NEW0` and Enter.
+
+The ROM does not read the keyboard while it prints or changes the pen, so a key typed during that time is lost. With `nano_view --type`, wait until the printer is idle before the next command. A `COLOR 2` that is typed too early is dropped and the next `LPRINT` is black.
+
+The PC-1500 window opens at the top left of the screen and the CE-150 window opens to its right, or below it when the screen is too narrow.
 
 The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1-F11, arrows, Enter, Space, F12 for ON/BREAK, Shift+F12 for OFF, Ctrl+F12 for ALL RESET. Delete and Backspace are DEL (SHIFT, then ◀), so the Mac "delete" key deletes. Each key is a tap of 60 ms down and 60 ms up, because the ROM needs a key to be down for 24 scans. A mouse click presses a key.
 

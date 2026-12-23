@@ -483,9 +483,14 @@ int main(int argc, char **argv)
             fprintf(stderr, "nano_view: SDL_Init failed: %s\n", SDL_GetError());
             return 1;
         }
-        window = SDL_CreateWindow("PC-1500 (KVM1500)", (int)(VIEW_W * scale), (int)(VIEW_H * scale), SDL_WINDOW_RESIZABLE);
-        if (window)
+        window = SDL_CreateWindow("PC-1500", (int)(VIEW_W * scale), (int)(VIEW_H * scale), SDL_WINDOW_RESIZABLE);
+        if (window) {
+            /* top left of the screen, the CE-150 window of nano_paper goes to its right (or below it) */
+            SDL_Rect u;
+            if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &u))
+                SDL_SetWindowPosition(window, u.x + 10, u.y + 10);
             renderer = SDL_CreateRenderer(window, NULL);
+        }
         if (renderer) {
             SDL_SetRenderLogicalPresentation(renderer, VIEW_W, VIEW_H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
             SDL_SetTextInputArea(window, NULL, 0);

@@ -26,6 +26,7 @@ entity tb_pc1500_emu is
         SER_IN  : string   := "";
         SER_AT  : natural  := 0;
         GAPS    : string   := "";
+        TAPE_PRE  : string  := "";      -- bytes of a tape (hex digits) that are on the tape from the start: CLOAD can read them at once
         TAPE_LOOP : boolean := false;  -- the host plays back the bytes that CSAVE recorded (CLOAD reads them)
         FEED_MS : natural  := 0;       -- with FEED_MS > 0: the host presses the paper feed key of the CE-150 (byte A1) at FEED_MS and releases it (A0) FEED_LEN ms later
         FEED_LEN : natural := 100;
@@ -42,6 +43,12 @@ entity tb_pc1500_emu is
 end entity;
 
 architecture sim of tb_pc1500_emu is
+    function hexval(c : character) return natural is
+    begin
+        if c >= 'a' then return character'pos(c) - 87;
+        elsif c >= 'A' then return character'pos(c) - 55;
+        else return character'pos(c) - 48; end if;
+    end function;
     constant PER : time := 1 sec / CLK_HZ;
     signal clk  : std_logic := '0';
     signal rst  : std_logic := '1';
@@ -163,15 +170,26 @@ begin
             variable qn, qp : natural := 0;
             variable n : natural := 0;                      -- bytes of the packet seen
             variable b0, b1 : std_logic_vector(7 downto 0);
-            variable relay : std_logic_vector(1 downto 0) := "00";
+            variable relay, prev : std_logic_vector(1 downto 0) := "00";
             variable fill : natural := 0;
+            variable rec_done : boolean := false;           -- a recording has ended: the tape can play
             variable wait_clks : natural := 0;
             variable sidx : natural := 0;                   -- bytes of a C1 packet sent
             variable cur : std_logic_vector(7 downto 0);
             variable l : line;
+            variable inited : boolean := false;
         begin
             if rising_edge(clk) then
                 c2rv <= '0';
+                if not inited then
+                    inited := true;
+                    for i in 0 to TAPE_PRE'length / 2 - 1 loop
+                        q(qn) := std_logic_vector(to_unsigned(
+                            16 * hexval(TAPE_PRE(TAPE_PRE'left + 2 * i)) + hexval(TAPE_PRE(TAPE_PRE'left + 2 * i + 1)), 8));
+                        qn := qn + 1;
+                    end loop;
+                    if qn > 0 then rec_done := true; end if;
+                end if;
                 if wait_clks > 0 then wait_clks := wait_clks - 1; end if;
                 if c2tv = '1' and c2tr = '1' then
                     if c2td(7) = '1' then b0 := c2td; n := 1;
@@ -181,7 +199,11 @@ begin
                         if b0 = x"81" then
                             q(qn) := c2td(0) & b1(6 downto 0); qn := qn + 1;
                         elsif b0 = x"82" then
-                            relay := b1(1 downto 0); fill := to_integer(unsigned(c2td(4 downto 0)));
+                            prev := relay;
+                            relay := b1(1 downto 0);
+                            if relay = "00" and prev /= "00" and qn > 0 then rec_done := true; end if;
+                            if relay /= "00" and prev = "00" and rec_done then qp := 0; end if;   -- rewind
+                            fill := to_integer(unsigned(c2td(4 downto 0)));
                             write(l, string'("TAPE: relay ")); write(l, to_integer(unsigned(relay)));
                             write(l, string'(" fill ")); write(l, fill); write(l, string'(" recorded ")); write(l, qn);
                             write(l, string'(" played ")); write(l, qp);
@@ -197,7 +219,7 @@ begin
                     end case;
                     c2rv <= '1';
                     if sidx = 2 then qp := qp + 1; sidx := 0; wait_clks := CLK_HZ / 1000; else sidx := sidx + 1; end if;
-                elsif relay /= "00" and fill < 8 and qp < qn and wait_clks = 0 then
+                elsif relay /= "00" and rec_done and fill < 8 and qp < qn and wait_clks = 0 then
                     c2rd <= x"C1"; c2rv <= '1'; sidx := 1; wait_clks := 4;
                 end if;
             end if;

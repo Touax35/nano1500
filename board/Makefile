@@ -5,8 +5,9 @@ NEXTPNR ?= $(shell command -v nextpnr-himbaechel || echo yowasp-nextpnr-himbaech
 DEVICE  = GW2AR-LV18QN88C8/I7
 FAMILY  = GW2A-18C
 CST     = nano.cst
-# Seed 3: the CE-158 build fails a hold check with seeds 1, 4, 5 and 7 (2026-12-22).
-SEED   ?= 3
+# Seed 6: the default build with the cassette fixes passes with seeds 2 and 6, and fails a hold
+# check with seed 3 (2026-12-23). When the design changes, another seed can be necessary.
+SEED   ?= 6
 
 all: nano.fs
 

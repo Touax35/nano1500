@@ -233,11 +233,18 @@ def main():
     t0 = time.time()
     try:
         while not a.seconds or time.time() - t0 < a.seconds:
-            r, _, _ = select.select([fd], [], [], 0.05)
-            if r:
+            watch = [fd] + ([hub.paper] if hub.paper is not None else [])
+            r, _, _ = select.select(watch, [], [], 0.05)
+            if fd in r:
                 try:
                     hub.feed(os.read(fd, 512))
                 except BlockingIOError:
+                    pass
+            if hub.paper is not None and hub.paper in r:
+                # bytes from nano_paper (FEED A1 and A0, PRINT A2 and A3) go to the board
+                try:
+                    os.write(fd, os.read(hub.paper, 64))
+                except (BlockingIOError, OSError):
                     pass
             out = hub.to_send()
             if out:

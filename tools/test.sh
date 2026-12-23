@@ -30,6 +30,7 @@ RUN=${1:-100}; KEYS=${2:-}; SKIP=${SKIP:-0}
 XR=false; [ "${XRAM:-0}" = 1 ] && XR=true
 WL=; [ -n "${PLTLOG:-}" ] && [ "$PLTLOG" != 0 ] && WL=-gPLTLOG=true
 [ "${TAPE_LOOP:-0}" = 1 ] && WL="$WL -gTAPE_LOOP=true"
+[ -n "${TAPE_PRE:-}" ] && WL="$WL -gTAPE_LOOP=true -gTAPE_PRE=$TAPE_PRE"   # TAPE_PRE=HEX: bytes already on the tape
 [ -n "${WRLOG:-}" ] && [ "$WRLOG" != 0 ] && WL="$WL -gWRLOG=true"
 # WRLOG=1: log the CPU writes to 7000H-77FFH (the display). WRLOG=LO-HI (hex): another window. "WR:" lines of build/run.log.
 case "${WRLOG:-}" in *-*) WL="$WL -gWR_LO=$((16#${WRLOG%-*})) -gWR_HI=$((16#${WRLOG#*-}))";; esac

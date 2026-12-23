@@ -25,6 +25,8 @@ def main():
     data += b"\x05\x06"                             # stray payload bytes: ignored
     data += bytes([0x81, 0x25, 0x01]) + bytes([0x82, 0x01, 0x03])   # tape packets: the paper skips them
     data += pkt(1, 1, -64, 63)                      # extremes of the 7 bit range, blue
+    for _ in range(12):                              # a reverse feed: the paper goes back, at most 500 steps
+        data += pkt(0, 0, 0, -63)
     with tempfile.TemporaryDirectory() as d:
         f, svg, png = (os.path.join(d, n) for n in ("aux.bin", "p.svg", "p.png"))
         open(f, "wb").write(data)
@@ -41,13 +43,13 @@ def main():
         check("nano_paper ran", r.returncode == 0 and m)
         if m:
             n, s, x, y = map(int, m.groups())
-            check("8 packets", n == 8)
+            check("20 packets", n == 20)
             check("6 segments (4 square, 1 diagonal, 1 blue)", s == 6)
-            # x: 10+0 =10 ... 10+50=60, +30=90, -64 -> 26; y: 10, +30 = 40, +63 = 103
-            check("pen at 26,103", (x, y) == (26, 103))
+            # x: 10+0 =10 ... 10+50=60, +30=90, -64 -> 26; y: 10, +30 = 40, +63 = 103, then 12 steps back of 63 stop at -500
+            check("pen at 26,-500: the reverse feed stops 500 steps above the start", (x, y) == (26, -500))
         text = open(svg).read() if os.path.exists(svg) else ""
         check("svg has black, red and blue paths",
-              all(c in text for c in ("#000000", "#d02020", "#1030d0")) and "#109030" not in text)
+              all(c in text for c in ("#34343e", "#ae4652", "#3a4c8c")) and "#2c7358" not in text)
         check("svg has the first square side M10 10L50 10", "M10 10L50 10" in text)
         check("png is a PNG file", open(png, "rb").read(8) == b"\x89PNG\r\n\x1a\n" if os.path.exists(png) else False)
     print("ALL CHECKS PASSED" if ok else "CHECKS FAILED")

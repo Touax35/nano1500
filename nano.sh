@@ -79,6 +79,8 @@ if [ "$PAPER" = 1 ] || [ -n "$TREC" ] || [ -n "$TPLAY" ]; then
     "$PY" "$HERE/tools/ce150tape.py" --aux "$DIR/aux" --paper "$DIR/paper" ${TREC:+--record "$TREC"} ${TPLAY:+--play "$TPLAY"} &
     HUBPID=$!
     sleep 1
-    [ "$PAPER" = 1 ] && { "$HERE/host/nano_paper" --in "$DIR/paper" & PAPERPID=$!; }
+    # The board runs from the load on, so the paper misses the first move of the carriage: the ROM
+    # has parked it at X 45 before the hub reads.
+    [ "$PAPER" = 1 ] && { "$HERE/host/nano_paper" --in "$DIR/paper" --x 45 & PAPERPID=$!; }
 fi
 "$HERE/host/nano_view" --socket "$SOCK" "$@"
