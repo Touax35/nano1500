@@ -24,6 +24,7 @@ ghdl_a $R/SC613128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
     $R/CDP1854A.vhd $R/HD14569B.vhd $R/../sim/SC613128A07_pkg.vhd $R/SC613128A07.vhd \
     $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd $ROOT/pc1500/devices/ce155/rtl/CE155_core.vhd \
     $ROOT/pc1500/devices/ce150/rtl/CE150_rom_pkg.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_rom.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_plotter.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_link.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_cmt.vhd $ROOT/pc1500/devices/ce150/rtl/CE150.vhd \
+    $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom_pkg.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_spi_port.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500.vhd \
     $ROOT/kvm1500/vhdl/rtl/kvm_keymatrix.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_pc1500_emu" tb_pc1500_emu 2>&1 | grep -v "ld: warning" || true
 RUN=${1:-100}; KEYS=${2:-}; SKIP=${SKIP:-0}
@@ -42,6 +43,7 @@ case "${LONG:-}" in *,*) WL="$WL -gLONG_FROM=${LONG%,*} -gLONG_MS=${LONG#*,}";; 
 case "${FEED:-}" in *,*) WL="$WL -gFEED_MS=${FEED%,*} -gFEED_LEN=${FEED#*,}";; ?*) WL="$WL -gFEED_MS=$FEED";; esac
 [ "${CE155:-1}" = 0 ] && WL="$WL -gCE155=false"   # CE155=0: without the CE-155
 [ "${CE150:-1}" = 0 ] && WL="$WL -gCE150=false"   # CE150=0: without the CE-150
+[ "${MICROSD:-1}" = 0 ] && WL="$WL -gMICROSD=false"   # MICROSD=0: without the microSD interface
 XI=; [ -n "${XRAM_INIT:-}" ] && XI="-gXRAM_INIT=$XRAM_INIT"   # preload file of the extended RAM, absolute path
 # CLK_HZ: clock of the simulation. Default 27000000, as the board. A lower one is faster (10400000: 8 clocks per pOS)
 WL="$WL -gCLK_HZ=${CLK_HZ:-27000000}"

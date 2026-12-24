@@ -26,7 +26,6 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |
 | `tools/hw_ce158.py` | The same sessions on the board, through the serial port of the host. |
-| `tools/hw_vc1541.py` | Test of the disk drives on the board. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
 | `board/nano.cst` | The pins: those of `kvm1500/board/tangnano20k.cst` and the microSD card. |
 
@@ -168,27 +167,11 @@ Test on the board. It presses ALL RESET and types `NEW0`, so the BASIC program i
 
 The FPGA holds the CE-155: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH, in 4 block RAMs. It is in every build except with `XRAM=1`, because the addresses overlap. `CE155=0 tools/synth.sh` and `CE155=0 tools/test.sh` leave it out. Type `NEW0` after a cold start, so that the ROM measures the memory. `board/nano.fs` can be older than this change. Build a new bitstream to have the module.
 
-## Disk drives (VC 1541)
+## microSD card
 
-`VC1541=1 tools/synth.sh` adds two Commodore VC 1541 drives, devices 8 and 9, with disk images on the microSD card of the board. They are not in the default build, and not with `XRAM=1` (too few block RAMs). The device, the card and its tool are described in [../pc1500/devices/vc1541/README.md](../pc1500/devices/vc1541/README.md).
+The FPGA holds the microSD interface of `pc1500/devices/microsd1500`: a ROM at 8000H-9FFFH (ME0, PV low), and an LH5810 and 2 KB of RAM at 9000H-9FFFH (ME1). The card goes in the slot of the board (pins 81 to 85). It needs a FAT32 volume. The BASIC commands are in `pc1500/devices/microsd1500/doc/SPECIFICATION.md`. It is in every build except with `XRAM=1`. `MICROSD=0 tools/synth.sh` and `MICROSD=0 tools/test.sh` leave it out.
 
-The serial bus of the drives is inside the FPGA. The PC-1500 cannot use it yet, because the interface module is not made. A test port on the sideband can use it: registers at 8200H, a list of bus operations at C000H, received bytes at D000H (see the header of `vc_port.vhd`).
-
-```sh
-mkdir -p build/vc1541
-VC1541=1 BUILD=$PWD/build/vc1541 tools/synth.sh
-PATH=$PWD/.venv/bin:$PATH yowasp-nextpnr-himbaechel-gowin --json build/vc1541/nano_top.json --write build/vc1541/pnr.json \
-    --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=board/nano.cst --freq 27 --seed 3
-PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/vc1541/nano_vc1541.fs build/vc1541/pnr.json
-./nano.sh --bitstream $PWD/build/vc1541/nano_vc1541.fs
-```
-
-Test on the board, with `nano.sh` or `kvm1500d.py` running. The second command erases images 0 and 1 of the card:
-
-```sh
-.venv/bin/python tools/hw_vc1541.py --no-card
-.venv/bin/python tools/hw_vc1541.py --image 0 --image2 1
-```
+It takes 9 block RAMs. With it, the default build places and routes with 87% of the LUT4 and 44 of 46 BSRAM, and meets the 27 MHz clock (seed 6). Nobody has tried it with a card on a board yet.
 
 ## Debug block on the sideband
 

@@ -38,6 +38,7 @@ entity tb_pc1500_emu is
         WR_HI   : natural  := 16#77FF#;
         CE155   : boolean  := true;    -- the CE-155 on the board (without XRAM)
         CE150   : boolean  := true;    -- the CE-150 on the board (without XRAM)
+        MICROSD : boolean  := true;    -- the microSD interface (without XRAM), no card in it
         XRAM    : boolean  := false    -- true: pc1500_xram_emu (extended RAM of Sail XRAM=1)
     );
 end entity;
@@ -70,7 +71,7 @@ begin
 
     g_std : if not XRAM generate
     dut : entity work.pc1500_emu
-        generic map (CLK_HZ => CLK_HZ, CE155_ON => CE155, CE150_ON => CE150, PLTLOG => PLTLOG)
+        generic map (CLK_HZ => CLK_HZ, CE155_ON => CE155, CE150_ON => CE150, PLTLOG => PLTLOG, MICROSD_ON => MICROSD)
         port map (clk => clk, rst => rst, por => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
                   c1_rx_data => c1rd, c1_rx_valid => c1rv, c1_rx_ready => c1rr,
                   c1_tx_data => c1td, c1_tx_valid => c1tv, c1_tx_ready => c1tr,

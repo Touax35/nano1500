@@ -14,6 +14,8 @@
 --   CE-155      (pc1500/devices/ce155) with CE155_ON: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH.
 --   CE-150      (pc1500/devices/ce150) with CE150_ON: ROM at A000H-BFFFH, LH5811 at B000H. Its INT output
 --               joins the one of the CE-158 on the INT line.
+--   microSD     (pc1500/devices/microsd1500) with MICROSD_ON: ROM at 8000H-9FFFH (PV = 0), LH5811 and
+--               2 KB of RAM at 9000H-9FFFH in ME1, the card on the sd_* pins.
 --   por         power-on reset. It is the reset of the CE-158: ALL RESET does not reset it.
 --   aux         with CE150_ON: the plotter packets of the CE-150 (CE150_link) and the host keys. Else loopback
 library ieee;
@@ -28,7 +30,8 @@ entity pc1500_emu is
         CE158_ON    : boolean  := true;
         CE155_ON    : boolean  := true;        -- the 8 KB RAM module
         PLTLOG      : boolean  := false;       -- simulation: print the plotter as "PLT: us x y home pen color" on each change
-        CE150_ON    : boolean  := true         -- the printer and cassette interface (ROM and LH5811 only, so far)
+        CE150_ON    : boolean  := true;        -- the printer and cassette interface (ROM and LH5811 only, so far)
+        MICROSD_ON  : boolean  := true         -- the microSD interface
     );
     port (
         clk         : in  std_logic;
@@ -54,7 +57,12 @@ entity pc1500_emu is
         dbg_ad      : out std_logic_vector(15 downto 0);
         dbg_rw      : out std_logic;
         dbg_do      : out std_logic_vector(7 downto 0);
-        dbg_fl      : out std_logic_vector(2 downto 0)    -- DISP, PU, PV
+        dbg_fl      : out std_logic_vector(2 downto 0);   -- DISP, PU, PV
+        -- microSD card in SPI mode
+        sd_clk      : out std_logic;
+        sd_cs_n     : out std_logic;
+        sd_mosi     : out std_logic;
+        sd_miso     : in  std_logic := '1'
     );
 end entity;
 
@@ -88,9 +96,9 @@ architecture rtl of pc1500_emu is
     signal print_sw : std_logic := '1';
     signal mod_y0, mod_od, disp_on : std_logic;
     signal mod_s   : std_logic_vector(3 downto 1);
-    -- the two modules on the connector: data and enable of each
-    signal d158, d155, d150   : std_logic_vector(7 downto 0);
-    signal oe158, oe155, oe150 : std_logic;
+    -- the modules on the connector: data and enable of each
+    signal d158, d155, d150, dsd : std_logic_vector(7 downto 0);
+    signal oe158, oe155, oe150, oesd : std_logic;
     signal px_step, px_dir, py_step, py_dir, pen, feed_key, lowbat : std_logic;
     signal pcolor : std_logic_vector(1 downto 0);
     signal cmt_out : std_logic;
@@ -153,8 +161,8 @@ begin
 
     -- Data of the modules to the board. Their addresses do not overlap.
     mod_di  <= (d158 and (7 downto 0 => oe158)) or (d155 and (7 downto 0 => oe155))
-               or (d150 and (7 downto 0 => oe150));
-    mod_die <= oe158 or oe155 or oe150;
+               or (d150 and (7 downto 0 => oe150)) or (dsd and (7 downto 0 => oesd));
+    mod_die <= oe158 or oe155 or oe150 or oesd;
     -- The INT line is wired-OR: each LH5811 pulls it up.
     ce_int  <= int158 or int150;
 
@@ -196,6 +204,21 @@ begin
         d158 <= (others => '0'); oe158 <= '0'; int158 <= '0';
         c1_tx_data <= c1_rx_data; c1_tx_valid <= c1_rx_valid; c1_rx_ready <= c1_tx_ready;
     end generate g_echo;
+
+    -- The microSD interface on the connector.
+    g_microsd : if MICROSD_ON generate
+        card : entity work.microsd1500
+            port map (
+                clk => clk, RESET => por, PHI_OS => mod_pos,
+                AD => mod_ad, DI => mod_do, DO => dsd, DOE => oesd,
+                ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv, PU => mod_pu,
+                INT_O => open,
+                sd_clk => sd_clk, sd_cs_n => sd_cs_n, sd_mosi => sd_mosi, sd_miso => sd_miso);
+    end generate g_microsd;
+    g_no_microsd : if not MICROSD_ON generate
+        dsd <= (others => '0'); oesd <= '0';
+        sd_clk <= '0'; sd_cs_n <= '1'; sd_mosi <= '1';
+    end generate g_no_microsd;
 
     -- CE-150 on the connector.
     g_ce150 : if CE150_ON generate
