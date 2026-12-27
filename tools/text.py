@@ -11,7 +11,7 @@ are listed after the line. A cell is 6 columns wide.
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.join(here, "..", "..")
-sys.path.insert(0, os.path.join(root, "kvm1500", "host"))
+sys.path.insert(0, os.path.join(root, "nano", "host"))
 import pc1500display as D
 
 rom = open(os.path.join(root, "lhconf", "rom", "pc1500", "PC-1500.ROM"), "rb").read()

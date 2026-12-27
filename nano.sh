@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Launcher: loads the bitstream into the Tang Nano 20K, starts the KVM1500 daemon, and opens the
 # PC-1500 window. Closing the window stops the daemon that this script started.
 #
@@ -57,7 +58,7 @@ rm -f "$SOCK"
 set --  "$@"
 DPORT=; [ -n "$PORT" ] && DPORT="--port $PORT"
 # shellcheck disable=SC2086
-"$PY" "$HERE/../kvm1500/host/kvm1500d.py" $DPORT ${SLINK:+--serial-link "$SLINK"} --dir "$DIR" > "$DIR/kvm1500d.log" 2>&1 &
+"$PY" "$HERE/host/kvm1500d.py" $DPORT ${SLINK:+--serial-link "$SLINK"} --dir "$DIR" > "$DIR/kvm1500d.log" 2>&1 &
 DAEMON=$!
 PAPERPID=
 HUBPID=
@@ -70,7 +71,7 @@ while [ ! -S "$SOCK" ]; do
     sleep 0.1
 done
 sleep 1
-"$PY" "$HERE/../kvm1500/host/kvm1500ctl.py" --sock "$SOCK" read 0x0000 4 | grep -q "^4b 56 15 02" \
+"$PY" "$HERE/host/kvm1500ctl.py" --sock "$SOCK" read 0x0000 4 | grep -q "^4b 56 15 02" \
     || { echo "the board does not answer (wrong bitstream?)" >&2; exit 1; }
 echo "board ready. Keys: F12 ON, Delete DEL, then type NEW0 and Enter. Close the window to stop."
 echo "CE-158 serial port: ${SLINK:-$DIR/console} -> $(readlink "$DIR/console")"

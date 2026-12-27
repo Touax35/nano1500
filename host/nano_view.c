@@ -405,7 +405,7 @@ static void save_bmp(const char *path)
     SDL_DestroySurface(s);
 }
 
-/* The dots as text, two dot rows per line, from the 160 bytes (see kvm1500/host/pc1500display.py). */
+/* The dots as text, two dot rows per line, from the 160 bytes (see pc1500display.py). */
 static void write_text(const char *path)
 {
     FILE *f = fopen(path, "w");

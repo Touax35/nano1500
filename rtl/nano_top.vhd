@@ -1,5 +1,5 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tang Nano 20K top level: KVM1500 bridge + a PC-1500 board (pc1500_emu, or pc1500_xram_emu when XRAM).
--- Copy of kvm1500/vhdl/rtl/kvm1500_top.vhd with pc1500_emu in place of emu_stub.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;

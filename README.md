@@ -1,7 +1,7 @@
 # nano: a PC-1500 on the Tang Nano 20K, shown and typed through the KVM1500 bridge
 
 This folder puts the VHDL PC-1500 board in the FPGA of the Tang Nano 20K. The board sits behind
-the KVM1500 UART bridge. A host window sends the keys and shows the screen. The window is the
+the KVM1500 UART bridge ([doc/protocol.md](doc/protocol.md)). A host window sends the keys and shows the screen. The window is the
 window of the Sail emulator.
 
 ```
@@ -13,10 +13,17 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 
 | Path | Contents |
 |---|---|
-| `rtl/pc1500_emu.vhd` | Replaces `emu_stub` of the bridge. It holds the CE-158 (`../pc1500/devices/ce158/rtl`), the CE-155 (`../pc1500/devices/ce155/rtl`), `PC1500_core` (`../pc1500`), the key matrix (`kvm_keymatrix`), the 32.768 kHz clock of the clock chip and the display read port. |
+| `rtl/bridge/` | The KVM1500 bridge: UART, frames, address map, FIFOs, key queue and key matrix. |
+| `rtl/pc1500_emu.vhd` | The computer behind the bridge. It holds the CE-158 (`../pc1500/devices/ce158/rtl`), the CE-155 (`../pc1500/devices/ce155/rtl`), `PC1500_core` (`../pc1500`), the key matrix (`rtl/bridge/kvm_keymatrix.vhd`), the 32.768 kHz clock of the clock chip and the display read port. |
 | `rtl/pc1500_xram_emu.vhd` | The same board plus `pc1500_xram` (`../pc1500/devices/pc1500_xram`) on the module connector: the VHDL equivalent of `XRAM=1` in Sail. 42 KB of RAM at 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. `forth5801/forthsh` needs it. It has the ports of `pc1500_emu`. |
-| `rtl/nano_top.vhd` | Top level. A copy of `kvm1500_top.vhd` with `pc1500_emu` in place of `emu_stub`. |
+| `rtl/nano_top.vhd` | Top level: the bridge, the board and the debug block. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
+| `sim/tb_nano_top.vhd`, `sim/bridge/`, `tools/test_bridge.sh` | Testbenches of the top level and of the bridge. |
+| `host/kvm1500d.py` | The daemon: serial port, 50 ms cycle, pseudo-terminals, control socket. |
+| `host/kvm1500ctl.py`, `host/kvm1500_view.py` | Command-line control and a simple viewer. |
+| `host/kvm1500proto.py`, `host/pc1500display.py`, `host/pc1500keys.py`, `host/keymap.json` | Protocol, display and keyboard libraries. |
+| `host/fake_fpga.py`, `host/test_host.py` | A software FPGA and the end-to-end test of the host side. |
+| `doc/` | [Documents](doc/project/README.md). |
 | `host/nano_view.c` | The SDL3 window. It reads the control socket of `kvm1500d.py`. |
 | `host/nano_paper.c` | The paper of the CE-150. It reads the aux stream `<dir>/aux`, draws the CE-150 as in the emulator of `sail5801` (same colors and layout, the print area with a margin of one character on each side, pen fixed on the pen line while the paper moves), saves SVG and PNG (key S, or `--svg` and `--png`). The paper is an SVG drawing that librsvg renders (`brew install librsvg`). Hold the mouse on FEED to feed the paper and click PRINT to move that switch. REMOTE is drawn but the RTL has no REMOTE yet. The packets are steps, not positions, and the ROM parks the carriage at X 45 as soon as the board runs, so give `--x 45`. Start it with `nano.sh --paper`, which does this. Format: `pc1500/devices/ce150/doc/CE150_link.md`. |
 | `tools/test_paper.py` | Test of `nano_paper` with made-up packets |
@@ -27,14 +34,14 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |
 | `tools/hw_ce158.py` | The same sessions on the board, through the serial port of the host. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
-| `board/nano.cst` | The pins: those of `kvm1500/board/tangnano20k.cst` and the microSD card. |
+| `board/nano.cst` | The pins. |
 
 ## How the pieces connect
 
 - Keys. The bridge gives 88 key bits (column * 11 + row). `kvm_keymatrix` turns them into the CPU IN port from the PA lines that the LH5810 drives. Column 0, row 8 is ON/BREAK and goes to LH5810 PB7. ALL RESET is CTRL bit 0 of the bridge. It resets the board, and BFI is high during the reset, as the power-on pulse of the SDL simulation.
 - Screen. The PC-1500 has no separate display memory. The picture is in the RAM of the four SC882G LCD drivers. `SC882G` has a second read-only port (`RD_B`, `RD_Q`), and `PC1500_core` has `DISP_A` and `DISP_D` over it. The bridge reads the 160 bytes in the layout of the Sail emulator (0x00-0x4F is 7600H, 0x50-0x9F is 7700H), which is the layout that `kvm1500d.py` sends to the window.
 - Speed. `pc1500_emu` sets `CLK_PER_POS` so that pOS runs at 1.3 MHz from the 27 MHz clock (20 clocks, 1.35 MHz). The ROM delays and the key scans then run at about the speed of a real PC-1500.
-- CE-158. The board has a CE-158 on its 60-pin connector. Its RS-232 port is the console port of the bridge. See "Serial port" below. The aux port is a loopback.
+- CE-158. The board has a CE-158 on its 60-pin connector. Its RS-232 port is the console port of the bridge. See "Serial port" below. The aux port carries the CE-150.
 
 ## Run
 
@@ -80,7 +87,7 @@ Build and load the board:
 tools/synth.sh                       # netlist, build/nano_top.json (about 1 minute)
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once: pyserial, nextpnr, gowin_pack
 PATH=$PWD/.venv/bin:$PATH make -C board load   # also needs openFPGALoader
-python3 ../kvm1500/host/kvm1500d.py       # finds the port; --port to choose
+python3 host/kvm1500d.py                 # finds the port; --port to choose (needs pyserial)
 make -C host && host/nano_view       # the window; --headless --bmp FILE --type TEXT for tests
 ```
 
@@ -202,6 +209,17 @@ This found the first board problem. The board followed the simulation for 392,00
 - Place and route can fail with a hold violation on a derived clock inside the board (the LH5810 runs from pOS). It depends on the placement. Run `make -C board SEED=2` (or another number). Delete `board/nano_pnr.json` and `board/nano.fs` first, because make reuses them.
 - Four files of `../pc1500` changed: `components/rtl/SC882G.vhd` (read port), `components/rtl/HM6116.vhd` and `TC5514.vhd` (generic `REG_READ`), and `devices/pc1500/rtl/PC1500_core.vhd` (generics `CLK_PER_POS`, `HA_DIV`, `REG_READ` and `REG_DIN`, display port). All new ports and generics have defaults, so the other users are unchanged.
 - With `XRAM=1` and forthsh preloaded, the design places and routes: 71% of the LUT4, 40 of 46 BSRAM, 38 MHz for the 27 MHz clock (seed 1). This bitstream was not run on a board.
-- The aux port of the bridge is a loopback.
+- The aux port of the bridge carries the CE-150 packets. Without the CE-150 it is a loopback.
 - Checked on a Tang Nano 20K with the CE-158 (`tools/hw_ce158.py`): `LPRINT` in the default format, at 2400 8N1 and at 300 7E1, and `TERMINAL` in both directions. The design uses 78% of the LUT4 and 26 of 46 BSRAM. Of the seeds 1 to 3 of the build before, seed 1 failed place and route.
 - The clock chip drives PB5 (TP) and PB6 of the LH5810 on this board. Bitstreams made before the CE-158 was added do not have this, and ROM delays that count TP never end in them.
+
+## Test
+
+```sh
+tools/test_bridge.sh                      # bridge testbenches
+.venv/bin/python host/test_host.py        # host side against a software FPGA
+tools/test.sh 1500                        # the board boots
+TOP=1 tools/test.sh                       # the top level over its UART
+```
+
+The full list is in [doc/project/test-plan.md](doc/project/test-plan.md), the last results in [doc/project/test-report.md](doc/project/test-report.md).

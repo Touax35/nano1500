@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Decode the "DISP:" lines of tb_pc1500_emu into pictures (uses kvm1500/host/pc1500display.py)."""
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Decode the "DISP:" lines of tb_pc1500_emu into pictures (uses host/pc1500display.py)."""
 import os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "kvm1500", "host"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "host"))
 import pc1500display as D
 
 n = 0

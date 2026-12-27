@@ -1,4 +1,5 @@
-// Pins of nano_top: those of kvm1500/board/tangnano20k.cst, plus the microSD card.
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pins of nano_top on the Tang Nano 20K: clock, button, UART to the BL616, LEDs and microSD card.
 // KVM1500 bridge on Sipeed Tang Nano 20K (GW2AR-LV18QN88C8/I7)
 // Pins from Sipeed's UART example and the apicula Tang Nano 20K board file.
 IO_LOC  "clk" 4;

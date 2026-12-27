@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Read the bus trace of the board from the FPGA (nano_dbg) and compare it with the simulation.
 
   tools/trace.py chk   [--sim build/run.log]     find the first 1024-sample window that differs
@@ -15,7 +16,7 @@ trace is comparable with the simulation.
 import argparse, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "kvm1500", "host"))
+sys.path.insert(0, os.path.join(HERE, "..", "host"))
 import kvm1500ctl as C
 
 

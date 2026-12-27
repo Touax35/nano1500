@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Runs the PC-1500 board with its CE-158 in GHDL, and compares two BASIC sessions with the Sail emulator.
 
   tools/test_ce158.py            both sessions at 10.4 MHz (8 clocks per pOS), at the same time
@@ -12,7 +13,7 @@ Environment: GHDL, CPU5801_DIR, as tools/test.sh.
 """
 import argparse, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "kvm1500", "host"))
+sys.path.insert(0, os.path.join(HERE, "..", "host"))
 import pc1500keys as K
 import pc1500display as D
 

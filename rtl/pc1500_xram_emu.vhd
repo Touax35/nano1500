@@ -4,15 +4,7 @@
 -- in ME0 at 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH, 42 KB. forthsh needs it (make sail).
 -- Same ports as pc1500_emu, so nano_top can use either one. This is a development device and not
 -- a real module.
---
--- The rest is the text of pc1500_emu.vhd:
---
---   keys        key bits of the bridge (col*11 + row). kvm_keymatrix turns them into the IN port
---               from the PA strobes of the LH5810. Column 0, row 8 is ON/BREAK (LH5810 PB7).
---   rst         ALL RESET (CTRL bit 0, power-on reset, button). BFI is held high during it, as
---               the power-on pulse of sdl/tb_pc1500_sdl.vhd.
---   disp_addr   offset in the display RAM of the Sail layout (00-4F: 7600H, 50-9F: 7700H)
---   disp_data   the byte. It is read from the RAM of the four SC882G drivers, one clock later.
+-- The ports mean what they mean in pc1500_emu.vhd, except:
 --   console     echo. There is no CE-158 here: its ROM is at 8000H-9FFFH, where the extended RAM is
 --   aux         loopback
 library ieee;

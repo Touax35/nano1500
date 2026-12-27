@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- The emulated computer of the KVM1500 bridge: a real PC-1500 board (PC1500_core of the
--- pc1500 repository). Same ports as kvm1500/vhdl/rtl/emu_stub.vhd, so it replaces the stub.
+-- pc1500 repository). nano_top connects it to kvm_bridge.
 --
 --   keys        key bits of the bridge (col*11 + row). kvm_keymatrix turns them into the IN port
 --               from the PA strobes of the LH5810. Column 0, row 8 is ON/BREAK (LH5810 PB7).
@@ -30,7 +30,7 @@ entity pc1500_emu is
         CE158_ON    : boolean  := true;
         CE155_ON    : boolean  := true;        -- the 8 KB RAM module
         PLTLOG      : boolean  := false;       -- simulation: print the plotter as "PLT: us x y home pen color" on each change
-        CE150_ON    : boolean  := true;        -- the printer and cassette interface (ROM and LH5811 only, so far)
+        CE150_ON    : boolean  := true;        -- the printer and cassette interface
         MICROSD_ON  : boolean  := true         -- the microSD interface
     );
     port (

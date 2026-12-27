@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Synthesises nano_top for the Tang Nano 20K: GHDL --synth to Verilog, then Yosys synth_gowin.
 # XRAM_INIT=FILE preloads that RAM (hex file from pc1500/tools/xram_img.py, absolute path).
 # XRAM=1 adds the 42 KB extended RAM (pc1500_xram_emu). Writes build/nano_top.json, or $BUILD/nano_top.json (for nextpnr-himbaechel, see board/Makefile) and prints the cell counts.
@@ -10,10 +11,10 @@
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
-GHDL=${GHDL:-$(command -v ghdl || echo /Users/lionel/ghdl/bin/ghdl)}
+GHDL=${GHDL:-$(command -v ghdl || echo "$HOME/ghdl/bin/ghdl")}
 CPU5801_DIR=${CPU5801_DIR:-$ROOT/cpu5801}
 R=$ROOT/pc1500/components/rtl
-K=$ROOT/kvm1500/vhdl/rtl
+K=$HERE/rtl/bridge
 B=${BUILD:-$HERE/build}/syn
 mkdir -p "$B/cpu5801"
 CE150="$ROOT/pc1500/devices/ce150/rtl/CE150_rom_pkg.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_rom.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_plotter.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_link.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_cmt.vhd $ROOT/pc1500/devices/ce150/rtl/CE150.vhd"

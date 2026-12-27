@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Checks the CE-158 on the board: types BASIC commands, and reads and writes the serial port of the host.
 
   .venv/bin/python tools/hw_ce158.py [--dir build/run]     needs kvm1500d.py (or nano.sh) running
@@ -8,7 +9,7 @@ It presses ALL RESET and types NEW0, so the BASIC program in the board is lost. 
 import argparse, os, socket, sys, time
 import serial
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "kvm1500", "host"))
+sys.path.insert(0, os.path.join(HERE, "..", "host"))
 sys.path.insert(0, HERE)
 import kvm1500proto as P
 import pc1500display as D

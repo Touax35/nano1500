@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Place and route, bitstream and load for the Tang Nano 20K. The pins are in nano.cst.
 # Install: pip install yowasp-nextpnr-himbaechel-gowin apycula     (or native nextpnr-himbaechel)
 # The netlist comes from tools/synth.sh (GHDL --synth, then Yosys synth_gowin).

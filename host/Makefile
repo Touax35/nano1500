@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # nano_view: the PC-1500 window on the KVM1500 bridge. Needs SDL3 (pkg-config sdl3).
 # nano_paper: the paper of the CE-150. It also needs librsvg and cairo (brew install librsvg).
 # The drawing and the key state are the files of pc1500/devices/pc1500/sdl (copied from Sail).
