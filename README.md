@@ -108,7 +108,9 @@ PATH=$PWD/.venv/bin:$PATH gowin_pack -d GW2A-18C -o build/nano_cam5801.fs build/
 
 Delete the old `build/nano_cam5801_pnr.json` before place and route, and pack only when place and route succeeds (`&&`). When place and route fails, it can still leave a `_pnr.json`, and `gowin_pack` packs a stale or failed design without an error. A failed run ends with `ERROR:` in its output. Seed 1 fails a hold check with this design, as for the CE-158 build (see `board/Makefile`). If seed 3 fails too, try another seed.
 
-Do not use `--fill FF` for this kernel. It reads the length cell at 8000H and interprets that text when the cell is not 0, so the RAM there must be 00. In the window press ON, then DEL, then type `NEW` and `CALL &0`. The kernel prints its banner. The first key you type clears the line.
+Do not use `--fill FF` for this kernel. It reads the length cell at 8000H and interprets that text when the cell is not 0, so the RAM there must be 00. In the window press ON, then DEL, then type `CALL &0`. Do not type `NEW` or `NEW0` before it. The system RAM of the board is 0 after power-up, so `NEW` writes its end mark (FFH) to 0000H, on the first instruction of Forth. Then `BYE` cannot return to BASIC, and you must load the bitstream again. `BYE` gives BASIC an empty program at 40C5H, so `NEW` is safe after it.
+
+The kernel prints its banner. The first key you type clears the line.
 
 ## Serial port (CE-158)
 
