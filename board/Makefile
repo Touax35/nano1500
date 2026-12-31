@@ -6,9 +6,11 @@ NEXTPNR ?= $(shell command -v nextpnr-himbaechel || echo yowasp-nextpnr-himbaech
 DEVICE  = GW2AR-LV18QN88C8/I7
 FAMILY  = GW2A-18C
 CST     = nano.cst
-# Seed 6: the default build with the cassette fixes passes with seeds 2 and 6, and fails a hold
-# check with seed 3 (2026-12-23). When the design changes, another seed can be necessary.
-SEED   ?= 6
+# Seed 5: with the IWS changes in the sources, seed 5 passes and seeds 1 to 4 and 6 to 8 fail a
+# hold check. When the design changes, another seed can be necessary.
+SEED   ?= 5
+# The IWS build (make iws) has its own seed: 4, 5 and 6 pass there, 1, 3 and 7 fail a hold check.
+IWS_SEED ?= 5
 
 all: nano.fs
 
@@ -28,6 +30,22 @@ load: nano.fs
 flash: nano.fs
 	openFPGALoader -b tangnano20k -f $<
 
+# With the IWS video interface and HDMI (make iws, make load-iws). See ../doc/iws.md.
+iws: nano_iws.fs
+
+../build/nano_iws_top.json:
+	cd .. && IWS=1 tools/synth.sh
+
+nano_iws_pnr.json: ../build/nano_iws_top.json nano_iws.cst
+	$(NEXTPNR) -l nextpnr_iws.log --json $< --write $@ --device $(DEVICE) \
+	    --vopt family=$(FAMILY) --vopt cst=nano_iws.cst --freq 27 --seed $(IWS_SEED)
+
+nano_iws.fs: nano_iws_pnr.json
+	gowin_pack -d $(FAMILY) -o $@ $<
+
+load-iws: nano_iws.fs
+	openFPGALoader -b tangnano20k $<
+
 clean:
-	rm -f nano_pnr.json nano.fs nextpnr.log
-.PHONY: all load flash clean
+	rm -f nano_pnr.json nano.fs nextpnr.log nano_iws_pnr.json nano_iws.fs nextpnr_iws.log
+.PHONY: all load flash iws load-iws clean

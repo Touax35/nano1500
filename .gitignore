@@ -4,6 +4,9 @@ host/nano_view
 board/nano_pnr.json
 board/nano.fs
 board/nextpnr.log
+board/nano_iws_pnr.json
+board/nano_iws.fs
+board/nextpnr_iws.log
 .DS_Store
 .venv/
 host/nano_paper

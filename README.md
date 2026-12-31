@@ -16,7 +16,10 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `rtl/bridge/` | The KVM1500 bridge: UART, frames, address map, FIFOs, key queue and key matrix. |
 | `rtl/pc1500_emu.vhd` | The computer behind the bridge. It holds the CE-158 (`../pc1500/devices/ce158/rtl`), the CE-155 (`../pc1500/devices/ce155/rtl`), `PC1500_core` (`../pc1500`), the key matrix (`rtl/bridge/kvm_keymatrix.vhd`), the 32.768 kHz clock of the clock chip and the display read port. |
 | `rtl/pc1500_xram_emu.vhd` | The same board plus `pc1500_xram` (`../pc1500/devices/pc1500_xram`) on the module connector: the VHDL equivalent of `XRAM=1` in Sail. 42 KB of RAM at 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. `forth5801/forthsh` needs it. It has the ports of `pc1500_emu`. |
-| `rtl/nano_top.vhd` | Top level: the bridge, the board and the debug block. |
+| `rtl/nano_sys.vhd` | The bridge, the board and the debug block. |
+| `rtl/nano_top.vhd` | Top level of the PC-1500 build: `nano_sys`. |
+| `rtl/nano_iws_top.vhd`, `rtl/video/iws/` | Top level with the IWS Video Interface on HDMI. See [doc/iws.md](doc/iws.md). |
+| `rtl/video/common/` | HDMI output for the video units: PLL, TMDS encoder, serializers. |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `sim/tb_nano_top.vhd`, `sim/bridge/`, `tools/test_bridge.sh` | Testbenches of the top level and of the bridge. |
 | `host/kvm1500d.py` | The daemon: serial port, 50 ms cycle, pseudo-terminals, control socket. |
@@ -34,7 +37,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |
 | `tools/hw_ce158.py` | The same sessions on the board, through the serial port of the host. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
-| `board/nano.cst` | The pins. |
+| `board/nano.cst`, `board/nano_iws.cst` | The pins. |
 
 ## How the pieces connect
 
@@ -180,7 +183,11 @@ The FPGA holds the CE-155: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH, in 4 bloc
 
 The FPGA holds the microSD interface of `pc1500/devices/microsd1500`: a ROM at 8000H-9FFFH (ME0, PV low), and an LH5810 and 2 KB of RAM at 9000H-9FFFH (ME1). The card goes in the slot of the board (pins 81 to 85). It needs a FAT32 volume. The BASIC commands are in `pc1500/devices/microsd1500/doc/SPECIFICATION.md`. It is in every build except with `XRAM=1`. `MICROSD=0 tools/synth.sh` and `MICROSD=0 tools/test.sh` leave it out.
 
-It takes 9 block RAMs. With it, the default build places and routes with 87% of the LUT4 and 44 of 46 BSRAM, and meets the 27 MHz clock (seed 6). Nobody has tried it with a card on a board yet.
+It takes 9 block RAMs. With it, the default build places and routes with 87% of the LUT4 and 44 of 46 BSRAM, and meets the 27 MHz clock (seed 5). Nobody has tried it with a card on a board yet.
+
+## IWS Video Interface
+
+`IWS=1 tools/synth.sh` and `make -C board iws` build a bitstream with the IWS Video Interface and HDMI, with the original ROM of the card. It has no CE-158 and no microSD interface, because they use the same addresses. See [doc/iws.md](doc/iws.md).
 
 ## Debug block on the sideband
 

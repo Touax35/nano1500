@@ -1,0 +1,67 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Tang Nano 20K top level with the IWS Video Interface: the PC-1500 board and the bridge of
+-- nano_top, plus the card (in pc1500_emu) and its picture on the HDMI connector (video/iws).
+-- The card takes the addresses of the CE-158 and of the microSD interface, so both are out.
+library ieee;
+use ieee.std_logic_1164.all;
+
+entity nano_iws_top is
+    generic (
+        CLK_HZ : positive := 27000000;
+        BAUD   : positive := 115200;
+        CE155  : boolean  := true;     -- the CE-155 on the board
+        CE150  : boolean  := true      -- the CE-150 on the board
+    );
+    port (
+        clk     : in  std_logic;                       -- 27 MHz, pin 4
+        btn_rst : in  std_logic;                       -- S1, pin 88
+        uart_rx : in  std_logic;                       -- from BL616, pin 70
+        uart_tx : out std_logic;                       -- to BL616, pin 69
+        led     : out std_logic_vector(5 downto 0);    -- active low, pins 15..20
+        -- HDMI connector, pins 33 to 40
+        tmds_clk_p : out std_logic;
+        tmds_clk_n : out std_logic;
+        tmds_d_p   : out std_logic_vector(2 downto 0);
+        tmds_d_n   : out std_logic_vector(2 downto 0)
+    );
+end entity;
+
+architecture rtl of nano_iws_top is
+    signal pix_clk : std_logic;
+    signal v_cell : std_logic_vector(10 downto 0);
+    signal v_text : std_logic_vector(7 downto 0);
+    signal v_color : std_logic_vector(7 downto 0);
+    signal v_graph : std_logic_vector(7 downto 0);
+    signal v_font_a : std_logic_vector(12 downto 0);
+    signal v_font_d : std_logic_vector(7 downto 0);
+    signal v_user_a : std_logic_vector(11 downto 0);
+    signal v_user_d : std_logic_vector(7 downto 0);
+    signal mode : std_logic_vector(2 downto 0);
+    signal r1 : std_logic_vector(7 downto 0);
+    signal r6 : std_logic_vector(6 downto 0);
+    signal r9 : std_logic_vector(4 downto 0);
+    signal r10 : std_logic_vector(6 downto 0);
+    signal r11 : std_logic_vector(4 downto 0);
+    signal start : std_logic_vector(13 downto 0);
+    signal cursor : std_logic_vector(13 downto 0);
+begin
+    sys : entity work.nano_sys
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE155 => CE155, CE150 => CE150, IWS => true)
+        port map (
+            clk => clk, btn_rst => btn_rst, uart_rx => uart_rx, uart_tx => uart_tx, led => led,
+            sd_clk => open, sd_cs_n => open, sd_mosi => open, sd_miso => '1',
+            iws_vclk => pix_clk, iws_cell => v_cell, iws_text => v_text, iws_color => v_color,
+            iws_graph => v_graph, iws_font_a => v_font_a, iws_font_d => v_font_d,
+            iws_user_a => v_user_a, iws_user_d => v_user_d, iws_mode => mode, iws_r1 => r1,
+            iws_r6 => r6, iws_r9 => r9, iws_r10 => r10, iws_r11 => r11, iws_start => start,
+            iws_cursor => cursor);
+
+    hdmi : entity work.iws_hdmi
+        port map (
+            clk_27m => clk, reset => btn_rst, pix_clk => pix_clk,
+            v_cell => v_cell, v_text => v_text, v_color => v_color, v_graph => v_graph,
+            v_font_a => v_font_a, v_font_d => v_font_d, v_user_a => v_user_a, v_user_d => v_user_d,
+            mode => mode, crtc_r1 => r1, crtc_r6 => r6, crtc_r9 => r9, crtc_r10 => r10,
+            crtc_r11 => r11, crtc_start => start, crtc_cursor => cursor,
+            tmds_clk_p => tmds_clk_p, tmds_clk_n => tmds_clk_n, tmds_d_p => tmds_d_p, tmds_d_n => tmds_d_n);
+end architecture;

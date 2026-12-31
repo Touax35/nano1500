@@ -16,6 +16,9 @@
 --               joins the one of the CE-158 on the INT line.
 --   microSD     (pc1500/devices/microsd1500) with MICROSD_ON: ROM at 8000H-9FFFH (PV = 0), LH5811 and
 --               2 KB of RAM at 9000H-9FFFH in ME1, the card on the sd_* pins.
+--   IWS video   (pc1500/devices/iws) with IWS_ON: ROM at 8000H-9FFFH (PV = 0), video, color, graphics
+--               and character RAM, CRT controller and mode register in ME1. The picture is made
+--               outside, through the iws_* ports. Without the CE-158 and the microSD interface.
 --   por         power-on reset. It is the reset of the CE-158: ALL RESET does not reset it.
 --   aux         with CE150_ON: the plotter packets of the CE-150 (CE150_link) and the host keys. Else loopback
 library ieee;
@@ -31,7 +34,8 @@ entity pc1500_emu is
         CE155_ON    : boolean  := true;        -- the 8 KB RAM module
         PLTLOG      : boolean  := false;       -- simulation: print the plotter as "PLT: us x y home pen color" on each change
         CE150_ON    : boolean  := true;        -- the printer and cassette interface
-        MICROSD_ON  : boolean  := true         -- the microSD interface
+        MICROSD_ON  : boolean  := true;        -- the microSD interface
+        IWS_ON      : boolean  := false        -- the IWS video interface (not with CE-158 or microSD)
     );
     port (
         clk         : in  std_logic;
@@ -62,7 +66,25 @@ entity pc1500_emu is
         sd_clk      : out std_logic;
         sd_cs_n     : out std_logic;
         sd_mosi     : out std_logic;
-        sd_miso     : in  std_logic := '1'
+        sd_miso     : in  std_logic := '1';
+        -- display side of the IWS video interface (see iws_video.vhd)
+        iws_vclk    : in  std_logic := '0';
+        iws_cell    : in  std_logic_vector(10 downto 0) := (others => '0');
+        iws_text    : out std_logic_vector(7 downto 0);
+        iws_color   : out std_logic_vector(7 downto 0);
+        iws_graph   : out std_logic_vector(7 downto 0);
+        iws_font_a  : in  std_logic_vector(12 downto 0) := (others => '0');
+        iws_font_d  : out std_logic_vector(7 downto 0);
+        iws_user_a  : in  std_logic_vector(11 downto 0) := (others => '0');
+        iws_user_d  : out std_logic_vector(7 downto 0);
+        iws_mode    : out std_logic_vector(2 downto 0);
+        iws_r1      : out std_logic_vector(7 downto 0);
+        iws_r6      : out std_logic_vector(6 downto 0);
+        iws_r9      : out std_logic_vector(4 downto 0);
+        iws_r10     : out std_logic_vector(6 downto 0);
+        iws_r11     : out std_logic_vector(4 downto 0);
+        iws_start   : out std_logic_vector(13 downto 0);
+        iws_cursor  : out std_logic_vector(13 downto 0)
     );
 end entity;
 
@@ -75,6 +97,10 @@ architecture rtl of pc1500_emu is
         if n < 4 then n := 4; end if;
         return n;
     end function;
+
+    -- The IWS ROM and RAM take the addresses of the CE-158 and of the microSD interface.
+    constant HAS_CE158   : boolean := CE158_ON and not IWS_ON;
+    constant HAS_MICROSD : boolean := MICROSD_ON and not IWS_ON;
 
     -- 32.768 kHz for the uPD4990AC: its TP output (64 Hz) times the ROM delays
     constant XT_HALF : positive := positive'(maximum(1, CLK_HZ / 65536));
@@ -97,8 +123,8 @@ architecture rtl of pc1500_emu is
     signal mod_y0, mod_od, disp_on : std_logic;
     signal mod_s   : std_logic_vector(3 downto 1);
     -- the modules on the connector: data and enable of each
-    signal d158, d155, d150, dsd : std_logic_vector(7 downto 0);
-    signal oe158, oe155, oe150, oesd : std_logic;
+    signal d158, d155, d150, dsd, diws : std_logic_vector(7 downto 0);
+    signal oe158, oe155, oe150, oesd, oeiws : std_logic;
     signal px_step, px_dir, py_step, py_dir, pen, feed_key, lowbat : std_logic;
     signal pcolor : std_logic_vector(1 downto 0);
     signal cmt_out : std_logic;
@@ -161,8 +187,9 @@ begin
 
     -- Data of the modules to the board. Their addresses do not overlap.
     mod_di  <= (d158 and (7 downto 0 => oe158)) or (d155 and (7 downto 0 => oe155))
-               or (d150 and (7 downto 0 => oe150)) or (dsd and (7 downto 0 => oesd));
-    mod_die <= oe158 or oe155 or oe150 or oesd;
+               or (d150 and (7 downto 0 => oe150)) or (dsd and (7 downto 0 => oesd))
+               or (diws and (7 downto 0 => oeiws));
+    mod_die <= oe158 or oe155 or oe150 or oesd or oeiws;
     -- The INT line is wired-OR: each LH5811 pulls it up.
     ce_int  <= int158 or int150;
 
@@ -178,7 +205,7 @@ begin
     end generate g_no_ce155;
 
     -- CE-158 on the connector. Its INT output pulls the INT line up, which is the CPU MI input.
-    g_ce158 : if CE158_ON generate
+    g_ce158 : if HAS_CE158 generate
         signal txd, rxd, uartclk : std_logic;
         signal uart_cr : std_logic_vector(7 downto 0);
     begin
@@ -200,13 +227,13 @@ begin
                 C2H_DATA => c1_tx_data, C2H_VALID => c1_tx_valid,
                 H2C_DATA => c1_rx_data, H2C_VALID => c1_rx_valid, H2C_READY => c1_rx_ready);
     end generate g_ce158;
-    g_echo : if not CE158_ON generate
+    g_echo : if not HAS_CE158 generate
         d158 <= (others => '0'); oe158 <= '0'; int158 <= '0';
         c1_tx_data <= c1_rx_data; c1_tx_valid <= c1_rx_valid; c1_rx_ready <= c1_tx_ready;
     end generate g_echo;
 
     -- The microSD interface on the connector.
-    g_microsd : if MICROSD_ON generate
+    g_microsd : if HAS_MICROSD generate
         card : entity work.microsd1500
             port map (
                 clk => clk, RESET => por, PHI_OS => mod_pos,
@@ -215,10 +242,33 @@ begin
                 INT_O => open,
                 sd_clk => sd_clk, sd_cs_n => sd_cs_n, sd_mosi => sd_mosi, sd_miso => sd_miso);
     end generate g_microsd;
-    g_no_microsd : if not MICROSD_ON generate
+    g_no_microsd : if not HAS_MICROSD generate
         dsd <= (others => '0'); oesd <= '0';
         sd_clk <= '0'; sd_cs_n <= '1'; sd_mosi <= '1';
     end generate g_no_microsd;
+
+    -- The IWS video interface on the connector.
+    g_iws : if IWS_ON generate
+        card : entity work.iws_video
+            port map (
+                clk => clk, RESET => por, PHI_OS => mod_pos,
+                AD => mod_ad, DI => mod_do, DO => diws, DOE => oeiws,
+                ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv,
+                vclk => iws_vclk, v_cell => iws_cell, v_text => iws_text, v_color => iws_color,
+                v_graph => iws_graph, v_font_a => iws_font_a, v_font_d => iws_font_d,
+                v_user_a => iws_user_a, v_user_d => iws_user_d,
+                mode => iws_mode, crtc_r1 => iws_r1, crtc_r6 => iws_r6, crtc_r9 => iws_r9,
+                crtc_r10 => iws_r10, crtc_r11 => iws_r11, crtc_start => iws_start,
+                crtc_cursor => iws_cursor);
+    end generate g_iws;
+    g_no_iws : if not IWS_ON generate
+        diws <= (others => '0'); oeiws <= '0';
+        iws_text <= (others => '0'); iws_color <= (others => '0'); iws_graph <= (others => '0');
+        iws_font_d <= (others => '0'); iws_user_d <= (others => '0');
+        iws_mode <= (others => '0'); iws_r1 <= (others => '0'); iws_r6 <= (others => '0');
+        iws_r9 <= (others => '0'); iws_r10 <= (others => '0'); iws_r11 <= (others => '0');
+        iws_start <= (others => '0'); iws_cursor <= (others => '0');
+    end generate g_no_iws;
 
     -- CE-150 on the connector.
     g_ce150 : if CE150_ON generate

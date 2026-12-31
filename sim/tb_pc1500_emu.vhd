@@ -39,6 +39,7 @@ entity tb_pc1500_emu is
         CE155   : boolean  := true;    -- the CE-155 on the board (without XRAM)
         CE150   : boolean  := true;    -- the CE-150 on the board (without XRAM)
         MICROSD : boolean  := true;    -- the microSD interface (without XRAM), no card in it
+        IWS     : boolean  := false;   -- the IWS video interface: each picture also prints its screen as "IWS:" lines
         XRAM    : boolean  := false    -- true: pc1500_xram_emu (extended RAM of Sail XRAM=1)
     );
 end entity;
@@ -66,18 +67,26 @@ architecture sim of tb_pc1500_emu is
     signal sb_addr : std_logic_vector(14 downto 0) := (others => '0');
     signal sb_rdata : std_logic_vector(7 downto 0);
     signal dbg_sel : std_logic;
+    signal vcell : std_logic_vector(10 downto 0) := (others => '0');
+    signal vtext, vcolor : std_logic_vector(7 downto 0);
+    signal imode : std_logic_vector(2 downto 0);
+    signal ir1 : std_logic_vector(7 downto 0);
+    signal ir10 : std_logic_vector(6 downto 0);
+    signal icursor : std_logic_vector(13 downto 0);
 begin
     clk <= not clk after PER / 2 when not done;
 
     g_std : if not XRAM generate
     dut : entity work.pc1500_emu
-        generic map (CLK_HZ => CLK_HZ, CE155_ON => CE155, CE150_ON => CE150, PLTLOG => PLTLOG, MICROSD_ON => MICROSD)
+        generic map (CLK_HZ => CLK_HZ, CE155_ON => CE155, CE150_ON => CE150, PLTLOG => PLTLOG, MICROSD_ON => MICROSD, IWS_ON => IWS)
         port map (clk => clk, rst => rst, por => rst, keys => keys, disp_addr => daddr, disp_data => ddata,
                   c1_rx_data => c1rd, c1_rx_valid => c1rv, c1_rx_ready => c1rr,
                   c1_tx_data => c1td, c1_tx_valid => c1tv, c1_tx_ready => c1tr,
                   c2_rx_data => c2rd, c2_rx_valid => c2rv, c2_rx_ready => c2rr,
                   c2_tx_data => c2td, c2_tx_valid => c2tv, c2_tx_ready => c2tr,
-                  dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo, dbg_fl => dfl);
+                  dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo, dbg_fl => dfl,
+                  iws_vclk => clk, iws_cell => vcell, iws_text => vtext, iws_color => vcolor,
+                  iws_mode => imode, iws_r1 => ir1, iws_r10 => ir10, iws_cursor => icursor);
     end generate g_std;
     g_xram : if XRAM generate
     dut_x : entity work.pc1500_xram_emu
@@ -252,6 +261,23 @@ begin
                 hwrite(l, ddata);
             end loop;
             writeline(output, l);
+            if IWS then
+                -- the video RAM and the color RAM through the display port of the card
+                write(l, string'("IWSR: ")); write(l, to_integer(unsigned(imode)));
+                write(l, string'(" ")); write(l, to_integer(unsigned(ir1)));
+                write(l, string'(" ")); write(l, to_integer(unsigned(ir10)));
+                write(l, string'(" ")); write(l, to_integer(unsigned(icursor(10 downto 0))));
+                writeline(output, l);
+                for plane in 0 to 1 loop
+                    if plane = 0 then write(l, string'("IWST: ")); else write(l, string'("IWSC: ")); end if;
+                    for i in 0 to 1999 loop
+                        vcell <= std_logic_vector(to_unsigned(i, 11));
+                        wait until rising_edge(clk); wait until rising_edge(clk); wait until rising_edge(clk);
+                        if plane = 0 then hwrite(l, vtext); else hwrite(l, vcolor); end if;
+                    end loop;
+                    writeline(output, l);
+                end loop;
+            end if;
         end procedure;
         procedure trace is
             variable l : line;

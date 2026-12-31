@@ -3,6 +3,7 @@
 # Elaborates the PC-1500 board behind the bridge ports with GHDL and runs the ROM.
 #   tools/test.sh [RUN_MS [KEYS]]     e.g. tools/test.sh 100 "04"
 #   TOP=1 tools/test.sh               the top level over its UART (sim/tb_nano_top.vhd)
+#   IWS=1 tools/test.sh ...           with the IWS video interface (tools/test_iws.py)
 #   XRAM=1 tools/test.sh ...          with the extended RAM of Sail XRAM=1 (pc1500_xram_emu)
 # Needs GHDL (GHDL=), and the cpu5801 sources (CPU5801_DIR, default ../cpu5801).
 set -eu
@@ -28,10 +29,11 @@ ghdl_a $R/SC613128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
     $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd $ROOT/pc1500/devices/ce155/rtl/CE155_core.vhd \
     $ROOT/pc1500/devices/ce150/rtl/CE150_rom_pkg.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_rom.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_plotter.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_link.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_cmt.vhd $ROOT/pc1500/devices/ce150/rtl/CE150.vhd \
     $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom_pkg.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_spi_port.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500.vhd \
+    $ROOT/pc1500/devices/iws/rtl/iws_rom_pkg.vhd $ROOT/pc1500/devices/iws/rtl/iws_video.vhd \
     $K/kvm_pkg.vhd $K/uart_rx.vhd $K/uart_tx.vhd $K/sync_fifo.vhd $K/frame_rx.vhd $K/frame_tx.vhd $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 # TOP=1: the top level over its UART (sim/tb_nano_top.vhd) instead of the ROM run
 if [ "${TOP:-0}" = 1 ]; then
-    ghdl_a $HERE/rtl/nano_top.vhd $HERE/sim/bridge/uart_host_pkg.vhd $HERE/sim/tb_nano_top.vhd
+    ghdl_a $HERE/rtl/nano_sys.vhd $HERE/rtl/nano_top.vhd $HERE/sim/bridge/uart_host_pkg.vhd $HERE/sim/tb_nano_top.vhd
     "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_nano_top" tb_nano_top 2>&1 | grep -v "ld: warning" || true
     "$B/tb_nano_top" --ieee-asserts=disable > "$B/top.log" 2>&1 || true
     grep -E "FAIL|PASS|ok:|TIMEOUT" "$B/top.log" || true
@@ -53,6 +55,9 @@ case "${BUS:-}" in *-*) WL="$WL -gBUS_T0=${BUS%-*} -gBUS_T1=${BUS#*-}";; esac
 case "${LONG:-}" in *,*) WL="$WL -gLONG_FROM=${LONG%,*} -gLONG_MS=${LONG#*,}";; esac
 # FEED=MS,LEN: the host presses the CE-150 paper feed key at MS ms for LEN ms (default 100)
 case "${FEED:-}" in *,*) WL="$WL -gFEED_MS=${FEED%,*} -gFEED_LEN=${FEED#*,}";; ?*) WL="$WL -gFEED_MS=$FEED";; esac
+# TAP_MS=N: each tap holds the key N ms and releases it N ms (default 40)
+[ -n "${TAP_MS:-}" ] && WL="$WL -gTAP_MS=$TAP_MS"
+[ "${IWS:-0}" = 1 ] && WL="$WL -gIWS=true"       # IWS=1: with the IWS video interface, "IWS..." lines in build/run.log
 [ "${CE155:-1}" = 0 ] && WL="$WL -gCE155=false"   # CE155=0: without the CE-155
 [ "${CE150:-1}" = 0 ] && WL="$WL -gCE150=false"   # CE150=0: without the CE-150
 [ "${MICROSD:-1}" = 0 ] && WL="$WL -gMICROSD=false"   # MICROSD=0: without the microSD interface
@@ -63,5 +68,5 @@ WL="$WL -gCLK_HZ=${CLK_HZ:-27000000}"
 [ -n "${SER_IN:-}" ] && WL="$WL -gSER_IN=$SER_IN -gSER_AT=${SER_AT:-0}"
 [ -n "${GAPS:-}" ] && WL="$WL -gGAPS=$GAPS"
 [ -n "$KEYS" ] && set -- -gTAPS="$KEYS" -gXRAM=$XR $XI $WL || set -- -gXRAM=$XR $XI $WL
-"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^TRACE:\|^SER:\|^CHK:\|^WR:\|^BUS:\|^AUX:\|^PLT:\|^CMT:\|^TAPE:" | python3 "$HERE/tools/show.py"
+"$B/tb_pc1500_emu" -gRUN_MS="$RUN" -gSKIP="$SKIP" "$@" --ieee-asserts=disable | tee "$B/run.log" | grep -v "^IWS\|^TRACE:\|^SER:\|^CHK:\|^WR:\|^BUS:\|^AUX:\|^PLT:\|^CMT:\|^TAPE:" | python3 "$HERE/tools/show.py"
 grep -q PASS "$B/run.log"
