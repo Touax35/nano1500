@@ -51,6 +51,8 @@ The ROM writes each key to the video screen too, and a key that comes during tha
 
 The PC-1500 has its own `CURSOR`, `CLS`, `LIST` and `PRINT`. The card takes them over: the address `&79D1` then holds 64. `CURSOR x,y` works alone and in a program line. A direct line such as `CURSOR 10,5:PRINT "AB"` gives `ERROR 1`. The cause is not known. Use a program.
 
+Type `NEW0` after each load of the bitstream. Without it, the start of the program is 0000H, and `LIST` shows empty lines `0:` without an end. ON stops it.
+
 The manual of the card has all commands. See the specification for the source.
 
 ## Test
