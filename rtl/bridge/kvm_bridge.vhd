@@ -42,7 +42,9 @@ entity kvm_bridge is
         C1_BAUD_DEF  : natural  := 2400;
         C1_BAUD_MAX  : natural  := 4000;
         KEY_GAP_DEF  : natural  := 25;         -- ms: a tap must last longer than 24 ROM key scans
-        MAXLEN       : positive := 512         -- max request / reply payload
+        MAXLEN       : positive := 512;        -- max request / reply payload
+        BLOCK_RAM    : boolean  := false       -- true: the FIFOs of the channels, the request and the
+                                               -- reply buffer are in block RAM (6 blocks), not in LUT RAM
     );
     port (
         clk          : in  std_logic;
@@ -122,7 +124,7 @@ architecture rtl of kvm_bridge is
     signal frm_valid, frm_bad : std_logic;
     signal frm_type, rd_data  : byte_t;
     signal frm_len            : std_logic_vector(15 downto 0);
-    signal ip                 : unsigned(15 downto 0) := (others => '0');   -- request read pointer
+    signal ip, ip_next        : unsigned(15 downto 0) := (others => '0');   -- request read pointer
     signal rd_addr            : std_logic_vector(8 downto 0);
 
     signal ftx_start          : std_logic := '0';
@@ -237,17 +239,24 @@ begin
     -- ----------------------------------------------------------- frame layer
     rd_addr <= std_logic_vector(ip(8 downto 0));
     u_frx : entity work.frame_rx
-        generic map (TIMEOUT => BYTE_TIMEOUT, MAXLEN => MAXLEN)
+        generic map (TIMEOUT => BYTE_TIMEOUT, MAXLEN => MAXLEN, BLOCK_RAM => BLOCK_RAM)
         port map (clk => clk, rst => rst, rx_data => rxb, rx_valid => rx_ok,
                   frm_valid => frm_valid, frm_type => frm_type, frm_len => frm_len,
-                  rd_addr => rd_addr, rd_data => rd_data, bad => frm_bad);
+                  rd_addr => rd_addr, rd_next => std_logic_vector(ip_next(8 downto 0)), rd_data => rd_data, bad => frm_bad);
 
     process (clk) begin
         if rising_edge(clk) then
             if rb_we = '1' then rbuf(to_integer(rb_wa)) <= rb_wd; end if;
         end if;
     end process;
-    pl_data <= rbuf(to_integer(unsigned(pl_idx(8 downto 0))));
+    g_lut : if not BLOCK_RAM generate
+        pl_data <= rbuf(to_integer(unsigned(pl_idx(8 downto 0))));
+    end generate g_lut;
+    g_block : if BLOCK_RAM generate
+        process (clk) begin
+            if rising_edge(clk) then pl_data <= rbuf(to_integer(unsigned(pl_idx(8 downto 0)))); end if;
+        end process;
+    end generate g_block;
 
     u_ftx : entity work.frame_tx
         port map (clk => clk, rst => rst, start => ftx_start, f_type => T_REP, f_len => rlen,
@@ -261,19 +270,19 @@ begin
     -- ------------------------------------------------------------------ FIFOs
     c1o_push <= bus_we and to_sl(bus_addr = A_C1D);
     c2o_push <= bus_we and to_sl(bus_addr = A_C2D);
-    u_c1o : entity work.sync_fifo generic map (W => 8, AW => 8)
+    u_c1o : entity work.sync_fifo generic map (W => 8, AW => 8, BLOCK_RAM => BLOCK_RAM)
         port map (clk => clk, rst => rst, din => bus_wdata, push => c1o_push, full => c1o_full,
                   dout => c1_out_data, pop => pop1o, empty => c1o_empty, count => c1o_cnt);
-    u_c2o : entity work.sync_fifo generic map (W => 8, AW => 8)
+    u_c2o : entity work.sync_fifo generic map (W => 8, AW => 8, BLOCK_RAM => BLOCK_RAM)
         port map (clk => clk, rst => rst, din => bus_wdata, push => c2o_push, full => c2o_full,
                   dout => c2_out_data, pop => pop2o, empty => c2o_empty, count => c2o_cnt);
 
     c1i_pop <= bus_re and to_sl(bus_addr = A_C1D);
     c2i_pop <= bus_re and to_sl(bus_addr = A_C2D);
-    u_c1i : entity work.sync_fifo generic map (W => 8, AW => 8)
+    u_c1i : entity work.sync_fifo generic map (W => 8, AW => 8, BLOCK_RAM => BLOCK_RAM)
         port map (clk => clk, rst => rst, din => c1_in_data, push => c1_in_valid, full => c1i_full,
                   dout => c1i_dout, pop => c1i_pop, empty => c1i_empty, count => c1i_cnt);
-    u_c2i : entity work.sync_fifo generic map (W => 8, AW => 8)
+    u_c2i : entity work.sync_fifo generic map (W => 8, AW => 8, BLOCK_RAM => BLOCK_RAM)
         port map (clk => clk, rst => rst, din => c2_in_data, push => c2_in_valid, full => c2i_full,
                   dout => c2i_dout, pop => c2i_pop, empty => c2i_empty, count => c2i_cnt);
     c1_in_ready <= not c1i_full;
@@ -423,12 +432,30 @@ begin
         end case;
     end process;
 
+    -- The request pointer: its next value is also the read address of a block RAM buffer.
+    process (all) begin
+        ip_next <= ip;
+        case xs is
+            when X_IDLE => ip_next <= (others => '0');
+            when X_TAG => if retry_now = '0' then ip_next <= to_unsigned(1, 16); end if;
+            when X_OP =>
+                if data_left = '1' and to_integer(ip) + 4 <= to_integer(req_len) then ip_next <= ip + 1; end if;
+            when X_AH | X_AL | X_CNT => ip_next <= ip + 1;
+            when X_DATA => if k /= cnt and is_wr = '1' and data_left = '1' then ip_next <= ip + 1; end if;
+            when others => null;
+        end case;
+        if rst = '1' then ip_next <= (others => '0'); end if;
+    end process;
+    process (clk) begin
+        if rising_edge(clk) then ip <= ip_next; end if;
+    end process;
+
     process (clk) begin
         if rising_edge(clk) then
             ftx_start    <= '0';
             request_seen <= '0';
             if rst = '1' then
-                xs <= X_IDLE; ip <= (others => '0'); req_len <= (others => '0');
+                xs <= X_IDLE; req_len <= (others => '0');
                 wp <= (others => '0'); npos <= (others => '0'); op <= "00"; fixed <= '0';
                 stopped <= '0'; addr <= (others => '0'); cnt <= (others => '0');
                 k <= (others => '0'); n <= (others => '0'); last_tag <= (others => '0');
@@ -438,7 +465,7 @@ begin
                 case xs is
                     when X_IDLE =>
                         if frm_valid = '1' and frm_type = T_REQ and frm_len /= x"0000" then
-                            req_len <= unsigned(frm_len); ip <= (others => '0'); xs <= X_TAG;
+                            req_len <= unsigned(frm_len); xs <= X_TAG;
                             request_seen <= '1';
                         end if;
                     when X_TAG =>
@@ -448,7 +475,7 @@ begin
                         else
                             last_tag <= rd_data; have_cache <= '0';
                             wp <= to_unsigned(2, 16); status <= (others => '0');
-                            ip <= to_unsigned(1, 16); xs <= X_OP;
+                            xs <= X_OP;
                         end if;
                     when X_OP =>
                         if data_left = '0' then
@@ -457,15 +484,15 @@ begin
                             status <= status or x"02"; xs <= X_DONE;
                         else
                             op <= rd_data(7 downto 6); fixed <= rd_data(5) or rd_data(7);
-                            ip <= ip + 1; xs <= X_AH;
+                            xs <= X_AH;
                         end if;
                     when X_AH =>
-                        addr(15 downto 8) <= unsigned(rd_data); ip <= ip + 1; xs <= X_AL;
+                        addr(15 downto 8) <= unsigned(rd_data); xs <= X_AL;
                     when X_AL =>
-                        addr(7 downto 0) <= unsigned(rd_data); ip <= ip + 1; xs <= X_CNT;
+                        addr(7 downto 0) <= unsigned(rd_data); xs <= X_CNT;
                     when X_CNT =>
                         cnt <= unsigned(rd_data); k <= (others => '0'); n <= (others => '0');
-                        stopped <= '0'; ip <= ip + 1;
+                        stopped <= '0';
                         if op = OP_WSTREAM or op = OP_RSTREAM then
                             if wp >= MAXLEN then
                                 status <= status or x"08"; xs <= X_DONE;
@@ -486,7 +513,7 @@ begin
                                 else
                                     if bus_we = '1' and op = OP_WSTREAM then n <= n + 1; end if;
                                     if op = OP_WSTREAM and bus_ok_w = '0' then stopped <= '1'; end if;
-                                    ip <= ip + 1; k <= k + 1;
+                                    k <= k + 1;
                                     if fixed = '0' then addr <= addr + 1; end if;
                                 end if;
                             else                                      -- reads

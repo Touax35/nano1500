@@ -11,7 +11,8 @@ use work.uart_host_pkg.all;
 entity tb_bridge_uart is
     generic (
         CLK_HZ : positive := 27000000;
-        BAUD   : positive := 115200
+        BAUD   : positive := 115200;
+        BLOCK_RAM : boolean := false
     );
 end entity;
 
@@ -40,7 +41,7 @@ begin
     rst <= '0' after 20 * TCLK;
     emu_rst <= rst or emu_reset;
     dut : entity work.kvm_bridge
-        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD)
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, BLOCK_RAM => BLOCK_RAM)
         port map (
             clk => clk, rst => rst, uart_rx => host_tx, uart_tx => fpga_tx,
             keys => keys, disp_addr => disp_addr, disp_data => disp_data,

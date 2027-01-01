@@ -15,7 +15,7 @@ S=$HERE/sim/bridge
 "$GHDL" -a --std=08 --workdir="$W" \
     "$R/kvm_pkg.vhd" "$R/uart_rx.vhd" "$R/uart_tx.vhd" "$R/sync_fifo.vhd" \
     "$R/frame_rx.vhd" "$R/frame_tx.vhd" "$R/kvm_keymatrix.vhd" "$R/kvm_bridge.vhd" \
-    "$S/emu_stub.vhd" "$S/uart_host_pkg.vhd" "$S/tb_uart.vhd" "$S/tb_keymatrix.vhd" "$S/tb_kvm_bridge.vhd" "$S/tb_bridge_uart.vhd"
+    "$S/emu_stub.vhd" "$S/uart_host_pkg.vhd" "$S/tb_uart.vhd" "$S/tb_sync_fifo.vhd" "$S/tb_keymatrix.vhd" "$S/tb_kvm_bridge.vhd" "$S/tb_bridge_uart.vhd"
 # run NAME TB [generic options]: one simulation, log in $W/NAME.log
 run() {
     name=$1; tb=$2; shift 2
@@ -26,10 +26,13 @@ run() {
         echo "$name FAILED (see $W/$name.log)" >&2; exit 1
     fi
 }
-for tb in tb_uart tb_keymatrix tb_kvm_bridge tb_bridge_uart; do
+for tb in tb_uart tb_sync_fifo tb_keymatrix tb_kvm_bridge tb_bridge_uart; do
     "$GHDL" -e --std=08 --workdir="$W" -o "$W/$tb" "$tb" 2>&1 | grep -v "^ld: warning" || true
     run "$tb" "$tb"
 done
+# The buffers in block RAM (nano_sys without nano_dbg)
+run tb_kvm_bridge_block tb_kvm_bridge -gBLOCK_RAM=true
+run tb_bridge_uart_block tb_bridge_uart -gBLOCK_RAM=true
 # Other clocks. Slow: 1.35 MHz bridge bench, 1.8432 MHz (16 clocks a bit) at 115200 baud.
 # Fast: 270 MHz, where CLK_HZ * 10 does not fit 31 bits.
 if [ -z "${QUICK:-}" ]; then

@@ -207,6 +207,8 @@ The block can also wait for an address. The trace then starts at the first read 
 tools/trace.py trig --at E22C --show 40      # the timer interrupt handler
 ```
 
+The block takes 6 block RAMs. It is in the default build and not in the `IWS=1` build. `DBG=0 tools/synth.sh` leaves it out, and `IWS=1 DBG=1 tools/synth.sh` puts it in. Without it, the FIFOs and the frame buffers of the bridge use that block RAM in place of LUT RAM. The bridge behaves the same in both cases, clock for clock. `tools/trace.py` says so when the bitstream has no debug block.
+
 This found the first board problem. The board followed the simulation for 392,000 samples and then read a wrong byte from RAM. The cause was the logic loop in the cpu5801 M1 cycle (see `../pc1500/devices/pc1500/rtl/README.md`). It does not glitch in a simulation, but it does in an FPGA. The generic `REG_DIN` of `PC1500_core` puts one register on the data bus to the CPU and removes the loop. `pc1500_emu` sets it.
 
 ## Status

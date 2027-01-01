@@ -16,6 +16,7 @@ entity nano_sys is
         CE150  : boolean  := true;     -- the CE-150 on the board (not with XRAM: it uses A000H-BFFFH)
         MICROSD : boolean  := true;     -- the microSD interface (not with XRAM: both use 8000H-9FFFH)
         IWS     : boolean  := false;    -- the IWS video interface (not with XRAM, CE-158 or microSD)
+        DBG     : boolean  := true;     -- nano_dbg (6 block RAMs). false: the bridge has its buffers in that block RAM
         IWS_H_BACK : positive := 220;  -- HDMI timing of the IWS card, see MC6845
         IWS_BLINK : natural range 0 to 3 := 3;
         XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
@@ -128,7 +129,8 @@ begin
 
     u_bridge : entity work.kvm_bridge
         generic map (CLK_HZ => CLK_HZ, BAUD => BAUD,
-                     C1_BAUD_DEF => pace(2400, 19200), C1_BAUD_MAX => pace(4000, 19200))
+                     C1_BAUD_DEF => pace(2400, 19200), C1_BAUD_MAX => pace(4000, 19200),
+                     BLOCK_RAM => not DBG)
         port map (
             clk => clk, rst => rst, uart_rx => uart_rx, uart_tx => uart_tx,
             keys => keys, disp_addr => disp_addr, disp_data => disp_data,
@@ -143,9 +145,14 @@ begin
     emu_rst <= rst or emu_reset;
     -- Debug registers and bus trace of the board on the sideband (see nano_dbg.vhd)
     sb_rdata <= dbg_rdata when dbg_sel = '1' else scratch_q;
+    g_dbg : if DBG generate
     u_dbg : entity work.nano_dbg
         port map (clk => clk, rst => emu_rst, pos => dbg_pos, ad => dbg_ad, rw => dbg_rw, dq => dbg_do, fl => dbg_fl,
                   sb_addr => sb_addr, sb_we => sb_we, sb_wdata => sb_wdata, sb_re => sb_re, sb_rdata => dbg_rdata, sb_sel => dbg_sel);
+    end generate g_dbg;
+    g_no_dbg : if not DBG generate
+        dbg_rdata <= (others => '0'); dbg_sel <= '0';    -- all its registers read 0
+    end generate g_no_dbg;
 
     g_std : if not XRAM generate
     u_emu : entity work.pc1500_emu

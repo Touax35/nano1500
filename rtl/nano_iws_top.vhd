@@ -12,7 +12,8 @@ entity nano_iws_top is
         CLK_HZ : positive := 27000000;
         BAUD   : positive := 115200;
         CE155  : boolean  := true;     -- the CE-155 on the board
-        CE150  : boolean  := true      -- the CE-150 on the board
+        CE150  : boolean  := true;     -- the CE-150 on the board
+        DBG    : boolean  := false     -- nano_dbg, see nano_sys. Out: this build needs the space
     );
     port (
         clk     : in  std_logic;                       -- 27 MHz, pin 4
@@ -71,7 +72,7 @@ begin
     led <= (not vid_lost) & sys_led(4 downto 0);           -- active low
 
     sys : entity work.nano_sys
-        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE155 => CE155, CE150 => CE150, IWS => true,
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE155 => CE155, CE150 => CE150, IWS => true, DBG => DBG,
                      IWS_H_BACK => 250,        -- 1680 dots a line, for the PLL setting of iws_hdmi
                      IWS_BLINK => 2)           -- at 30 Hz, the same blink times as at 60 Hz
         port map (

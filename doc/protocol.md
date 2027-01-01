@@ -94,7 +94,7 @@ All addresses are bytes. Multi-byte values are little-endian.
 | `0x0028`-`0x002A` | AUX\_DATA / AUX\_FREE / AUX\_AVAIL | as console | aux channel, not paced |
 | `0x0100`-`0x010F` | KEY\_MATRIX | R/W | 8 columns x 16 bits, bit r = row r, 1 = pressed. Direct writes override the queue. See "Keyboard" |
 | `0x1000`-`0x109F` | DISPLAY | R | the display RAM of the PC-1500, 160 bytes, in the layout of the Sail emulator. See "Display" |
-| `0x8000`-`0xFFFF` | SIDEBAND | R/W | passed to the `sb_*` bus of `kvm_bridge`. `nano_top` has a 256-byte scratch RAM at `0x8000` and the debug registers of `rtl/nano_dbg.vhd` from `0x8100` |
+| `0x8000`-`0xFFFF` | SIDEBAND | R/W | passed to the `sb_*` bus of `kvm_bridge`. `nano_top` has a 256-byte scratch RAM at `0x8000` and the debug registers of `rtl/nano_dbg.vhd` from `0x8100`. In a build without that block (`DBG=0`, and the `IWS=1` build) they read 0 |
 
 Key events are applied one at a time, at least KEY\_GAP\_MS apart, so a press and release sent in the same request still shows up as a tap to the emulator. If no request arrives for 500 ms, the FPGA releases all keys and empties the queue.
 

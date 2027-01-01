@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Frame transmitter: SYNC TYPE LEN_HI LEN_LO PAYLOAD CRC_HI CRC_LO.
--- Pulse start with f_type/f_len; payload byte i is read combinationally from
--- pl_data while pl_idx == i. done pulses at the end.
+-- Pulse start with f_type/f_len; payload byte i is read from pl_data. pl_idx = i comes at
+-- least two clocks before that, so the memory behind it can have a registered read.
+-- done pulses at the end.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -30,7 +31,7 @@ architecture rtl of frame_tx is
     signal t       : std_logic_vector(7 downto 0) := (others => '0');
     signal l       : std_logic_vector(15 downto 0) := (others => '0');
     signal ph      : unsigned(1 downto 0) := (others => '0');
-    signal idx_r   : unsigned(15 downto 0) := x"FFFC";   -- = pos - 4
+    signal idx_r   : unsigned(15 downto 0) := x"FFFC";   -- = pos - 4, or pos - 3 after the byte is taken
     signal busy_i  : std_logic := '0';
     signal crc_pos : unsigned(16 downto 0);
     signal cur     : std_logic_vector(7 downto 0);
@@ -67,14 +68,14 @@ begin
                         if pos >= 1 and pos < crc_pos then crc <= crc16_upd(crc, cur); end if;
                         ph <= "01";
                     when "01" =>
-                        tx_start <= '0'; ph <= "10";
+                        tx_start <= '0'; ph <= "10"; idx_r <= idx_r + 1;
                     when others =>
                         if tx_busy = '0' then
                             ph <= "00";
                             if pos = crc_pos + 1 then
                                 busy_i <= '0'; done <= '1';
                             else
-                                pos <= pos + 1; idx_r <= idx_r + 1;
+                                pos <= pos + 1;
                             end if;
                         end if;
                 end case;

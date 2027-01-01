@@ -102,6 +102,8 @@ def main():
     ap.add_argument("--at", type=lambda x: int(x, 16), help="trig: trigger address, hex")
     ap.add_argument("--wait", type=float, default=10, help="trig: seconds to wait")
     a = ap.parse_args()
+    if read(a.sock, 0x8100, 1)[0] & 3 == 0:          # STATUS is 1 or 2 when nano_dbg is there
+        sys.exit("this bitstream has no debug unit: build it with DBG=1 tools/synth.sh")
     if a.mode == "trig":
         if a.at is None:
             ap.error("trig needs --at ADDR")

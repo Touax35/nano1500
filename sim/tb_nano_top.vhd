@@ -11,7 +11,8 @@ use work.uart_host_pkg.all;
 entity tb_nano_top is
     generic (
         CLK_HZ : positive := 27000000;
-        BAUD   : positive := 115200
+        BAUD   : positive := 115200;
+        DBG    : boolean  := true
     );
 end entity;
 
@@ -29,7 +30,7 @@ begin
     clk <= not clk after TCLK / 2;
 
     dut : entity work.nano_top
-        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE158 => false, CE150 => false)
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE158 => false, CE150 => false, DBG => DBG)
         port map (clk => clk, btn_rst => '0', uart_rx => host_tx, uart_tx => fpga_tx, led => led,
                   sd_clk => open, sd_cs_n => open, sd_mosi => open, sd_miso => '1');
 

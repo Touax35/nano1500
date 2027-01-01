@@ -31,6 +31,7 @@ The picture is 1280 x 720 at 30 Hz, without sound. At 60 Hz the monitor of the t
 | PC-1500 with LCD and keyboard through the bridge | in |
 | CE-155 and CE-150 | in. `CE155=0` and `CE150=0` leave them out |
 | IWS Video Interface | in |
+| Debug block `nano_dbg` (`tools/trace.py`) | out, to save space. `DBG=1` puts it in |
 | CE-158 and microSD interface | out. They use the addresses of the IWS card |
 | `XRAM=1` | not possible with `IWS=1` |
 

@@ -10,7 +10,7 @@ Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 | `rtl/bridge/` | T1, T8, T7 |
 | Protocol or address map | T1, T2, and update [protocol.md](../protocol.md) and `host/kvm1500proto.py` together |
 | `rtl/` board side, or `PC1500_core`, `SC882G` in `pc1500` | T3, T4, T8, T7 |
-| `rtl/nano_dbg.vhd` | `tools/test.sh 1600`, then `tools/trace.py chk` on a board must report no difference |
+| `rtl/nano_dbg.vhd` | `tools/test.sh 1600`, then `tools/trace.py chk` on a board must report no difference. The `IWS=1` build does not have this block: use `DBG=1` |
 | `host/` | T2, T5, T6 |
 
 The test ids are in [test-plan.md](test-plan.md). Before a release, run all of them and write [test-report.md](test-report.md).

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Elaborates the PC-1500 board behind the bridge ports with GHDL and runs the ROM.
 #   tools/test.sh [RUN_MS [KEYS]]     e.g. tools/test.sh 100 "04"
-#   TOP=1 tools/test.sh               the top level over its UART (sim/tb_nano_top.vhd)
+#   TOP=1 tools/test.sh               the top level over its UART (sim/tb_nano_top.vhd). DBG=0: without nano_dbg
 #   IWS=1 tools/test.sh ...           with the IWS video interface (tools/test_iws.py)
 #   XRAM=1 tools/test.sh ...          with the extended RAM of Sail XRAM=1 (pc1500_xram_emu)
 # Needs GHDL (GHDL=), and the cpu5801 sources (CPU5801_DIR, default ../cpu5801).
@@ -35,7 +35,8 @@ ghdl_a $R/SC613128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
 if [ "${TOP:-0}" = 1 ]; then
     ghdl_a $HERE/rtl/nano_sys.vhd $HERE/rtl/nano_top.vhd $HERE/sim/bridge/uart_host_pkg.vhd $HERE/sim/tb_nano_top.vhd
     "$GHDL" -e --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_nano_top" tb_nano_top 2>&1 | grep -v "ld: warning" || true
-    "$B/tb_nano_top" --ieee-asserts=disable > "$B/top.log" 2>&1 || true
+    DG=true; [ "${DBG:-1}" = 0 ] && DG=false
+    "$B/tb_nano_top" -gDBG=$DG --ieee-asserts=disable > "$B/top.log" 2>&1 || true
     grep -E "FAIL|PASS|ok:|TIMEOUT" "$B/top.log" || true
     grep -q PASS "$B/top.log" && ! grep -q FAIL "$B/top.log"
     exit

@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Synchronous first-word-fall-through FIFO, depth 2**AW.
+-- BLOCK_RAM = true: the memory has a registered read and maps to block RAM. The ports behave
+-- the same, clock for clock: the read address is the one of the next clock, and a byte that
+-- goes in at that address at the same time takes a register around the memory.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -7,7 +10,8 @@ use ieee.numeric_std.all;
 entity sync_fifo is
     generic (
         W  : positive := 8;
-        AW : positive := 8
+        AW : positive := 8;
+        BLOCK_RAM : boolean := false
     );
     port (
         clk   : in  std_logic;
@@ -39,13 +43,33 @@ begin
     full    <= full_i;
     empty   <= empty_i;
     count   <= cnt;
-    dout    <= mem(to_integer(rp));
 
     process (clk) begin
         if rising_edge(clk) then
             if do_push = '1' then mem(to_integer(wp)) <= din; end if;
         end if;
     end process;
+
+    g_lut : if not BLOCK_RAM generate
+        dout <= mem(to_integer(rp));
+    end generate g_lut;
+
+    g_block : if BLOCK_RAM generate
+        signal rp_next : unsigned(AW-1 downto 0);
+        signal q, near : std_logic_vector(W-1 downto 0) := (others => '0');
+        signal use_near : std_logic := '0';
+    begin
+        rp_next <= rp + 1 when do_pop = '1' else rp;
+        process (clk) begin
+            if rising_edge(clk) then
+                q <= mem(to_integer(rp_next));
+                near <= din;
+                use_near <= '0';
+                if do_push = '1' and wp = rp_next then use_near <= '1'; end if;
+            end if;
+        end process;
+        dout <= near when use_near = '1' else q;
+    end generate g_block;
 
     process (clk) begin
         if rising_edge(clk) then

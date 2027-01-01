@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Frame receiver: SYNC(0x7E) TYPE LEN_HI LEN_LO PAYLOAD[LEN] CRC16(hi,lo).
 -- CRC-16/CCITT-FALSE over TYPE, LEN and PAYLOAD. Payload is kept in a
--- 512-byte buffer readable through rd_addr/rd_data (combinational).
+-- 512-byte buffer readable through rd_addr/rd_data (combinational). With BLOCK_RAM = true the
+-- buffer has a registered read and maps to block RAM: rd_next must then be the value that rd_addr
+-- has one clock later, and rd_data is still the byte at rd_addr.
 -- frm_valid pulses on a good CRC; the buffer stays stable until the next
 -- frame's payload starts (at least 4 byte times later).
 library ieee;
@@ -12,7 +14,8 @@ use work.kvm_pkg.all;
 entity frame_rx is
     generic (
         TIMEOUT : natural  := 54000;   -- max clocks between bytes inside a frame
-        MAXLEN  : positive := 512
+        MAXLEN  : positive := 512;
+        BLOCK_RAM : boolean := false
     );
     port (
         clk       : in  std_logic;
@@ -23,6 +26,7 @@ entity frame_rx is
         frm_type  : out std_logic_vector(7 downto 0);
         frm_len   : out std_logic_vector(15 downto 0);
         rd_addr   : in  std_logic_vector(8 downto 0);
+        rd_next   : in  std_logic_vector(8 downto 0);
         rd_data   : out std_logic_vector(7 downto 0);
         bad       : out std_logic      -- pulse: CRC error, oversize or timeout
     );
@@ -40,7 +44,14 @@ architecture rtl of frame_rx is
     signal tmo  : natural := 0;
     signal len_i : std_logic_vector(15 downto 0) := (others => '0');
 begin
-    rd_data <= pbuf(to_integer(unsigned(rd_addr)));
+    g_lut : if not BLOCK_RAM generate
+        rd_data <= pbuf(to_integer(unsigned(rd_addr)));
+    end generate g_lut;
+    g_block : if BLOCK_RAM generate
+        process (clk) begin
+            if rising_edge(clk) then rd_data <= pbuf(to_integer(unsigned(rd_next))); end if;
+        end process;
+    end generate g_block;
     frm_len <= len_i;
 
     process (clk) begin

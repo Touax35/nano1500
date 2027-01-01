@@ -9,6 +9,8 @@
 # CE155=0 leaves out the CE-155 (default: in, but never with XRAM=1).
 # CE150=0 leaves out the CE-150 (default: in, but never with XRAM=1).
 # MICROSD=0 leaves out the microSD interface (default: in, but never with XRAM=1).
+# DBG=0 leaves out the debug unit nano_dbg (tools/trace.py), and puts the buffers of the bridge in
+# block RAM. Default: DBG=1, but DBG=0 with IWS=1.
 # Needs GHDL (GHDL=), Yosys, and the cpu5801 sources (CPU5801_DIR, default ../cpu5801).
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,13 +43,14 @@ XG=; [ "${XRAM:-0}" = 1 ] && XG="-gXRAM=true ${XRAM_INIT:+-gXRAM_INIT=$XRAM_INIT
 [ "${CE155:-1}" = 0 ] && XG="$XG -gCE155=false"
 [ "${CE150:-1}" = 0 ] && XG="$XG -gCE150=false"
 [ "${MICROSD:-1}" = 0 ] && XG="$XG -gMICROSD=false"
+[ "${DBG:-1}" = 0 ] && XG="$XG -gDBG=false"
 TOP=nano_top
 if [ "${IWS:-0}" = 1 ]; then
     [ "${XRAM:-0}" = 1 ] && { echo "IWS=1 and XRAM=1 use the same addresses" >&2; exit 1; }
     TOP=nano_iws_top; V=$HERE/rtl/video
     "$GHDL" -a --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" $V/common/gowin_prims.vhd $V/common/tmds_encoder.vhd \
         $V/common/hdmi_out.vhd $V/iws/iws_display.vhd $V/iws/iws_hdmi.vhd $HERE/rtl/nano_iws_top.vhd
-    XG=
+    XG=; [ "${DBG:-0}" = 1 ] && XG=-gDBG=true
     [ "${CE155:-1}" = 0 ] && XG="$XG -gCE155=false"
     [ "${CE150:-1}" = 0 ] && XG="$XG -gCE150=false"
 fi

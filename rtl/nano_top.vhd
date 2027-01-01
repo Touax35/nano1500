@@ -12,6 +12,7 @@ entity nano_top is
         CE155  : boolean  := true;     -- the CE-155 on the board (not with XRAM: it has that RAM already)
         CE150  : boolean  := true;     -- the CE-150 on the board (not with XRAM: it uses A000H-BFFFH)
         MICROSD : boolean  := true;     -- the microSD interface (not with XRAM: both use 8000H-9FFFH)
+        DBG     : boolean  := true;     -- nano_dbg, see nano_sys
         XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
     );
     port (
@@ -31,6 +32,6 @@ end entity;
 architecture rtl of nano_top is
 begin
     sys : entity work.nano_sys
-        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, XRAM => XRAM, CE158 => CE158, CE155 => CE155, CE150 => CE150, MICROSD => MICROSD, XRAM_INIT => XRAM_INIT)
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, XRAM => XRAM, CE158 => CE158, CE155 => CE155, CE150 => CE150, MICROSD => MICROSD, DBG => DBG, XRAM_INIT => XRAM_INIT)
         port map (clk => clk, btn_rst => btn_rst, uart_rx => uart_rx, uart_tx => uart_tx, led => led, sd_clk => sd_clk, sd_cs_n => sd_cs_n, sd_mosi => sd_mosi, sd_miso => sd_miso);
 end architecture;

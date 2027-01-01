@@ -94,7 +94,8 @@ begin
     pb_i <= (pb_o and pb_oe) or ((on_key & "1101111") and not pb_oe);
 
     board : entity work.PC1500_core
-        generic map (CLK_PER_POS => cpp, REG_READ => true, REG_DIN => true)
+        generic map (CLK_PER_POS => cpp, REG_READ => true, REG_DIN => true,
+                     LCD_SEG => false)       -- the picture goes out through DISP_A and DISP_D
         port map (
             RESETn => resetn, SYSCLK => clk, XTAL32K => xtal,
             VA => '0', VB => '0', VM => '0', VDIS => '0',

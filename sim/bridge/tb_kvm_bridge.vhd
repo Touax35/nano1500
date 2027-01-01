@@ -11,7 +11,7 @@ use std.env.all;
 use work.kvm_pkg.all;
 
 entity tb_kvm_bridge is
-    generic (CLK_HZ : positive := 27000000);
+    generic (CLK_HZ : positive := 27000000; BLOCK_RAM : boolean := false);
 end entity;
 
 architecture sim of tb_kvm_bridge is
@@ -100,7 +100,7 @@ begin
 
     dut : entity work.kvm_bridge
         generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, GUARD_CYC => 300,
-                     BYTE_TIMEOUT => 2000, KEY_WDOG => WDOG, C1_BAUD_MAX => C1BAUD)
+                     BYTE_TIMEOUT => 2000, KEY_WDOG => WDOG, C1_BAUD_MAX => C1BAUD, BLOCK_RAM => BLOCK_RAM)
         port map (
             clk => clk, rst => rst, uart_rx => host_tx, uart_tx => fpga_tx,
             keys => keys, disp_addr => disp_addr, disp_data => disp_data,
