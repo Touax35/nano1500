@@ -184,7 +184,7 @@ The FPGA holds the CE-155: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH, in 4 bloc
 
 The FPGA holds the microSD interface of `pc1500/devices/microsd1500`: a ROM at 8000H-9FFFH (ME0, PV low), and an LH5810 and 2 KB of RAM at 9000H-9FFFH (ME1). The card goes in the slot of the board (pins 81 to 85). It needs a FAT32 volume. The BASIC commands are in `pc1500/devices/microsd1500/doc/SPECIFICATION.md`. It is in every build except with `XRAM=1`. `MICROSD=0 tools/synth.sh` and `MICROSD=0 tools/test.sh` leave it out.
 
-It takes 9 block RAMs. With it, the default build places and routes with 87% of the LUT4 and 44 of 46 BSRAM, and meets the 27 MHz clock (seed 5). Nobody has tried it with a card on a board yet.
+It takes 9 block RAMs. With it, the default build places and routes with 62% of the LUT4 and 44 of 46 BSRAM, and meets the 27 MHz clock (seed 5). Nobody has tried it with a card on a board yet.
 
 ## IWS Video Interface
 
