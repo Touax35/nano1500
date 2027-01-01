@@ -24,4 +24,4 @@ Make the Python environment once:
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
-These repositories must be next to `nano`: `cpu5801` (CPU sources), `pc1500` (board and modules), `lhconf` (ROM images, for `tools/text.py`). `tools/test_ce158.py` compares with results of `sail5801` that are written in the script.
+These repositories must be next to `nano1500`: `cpu5801` (CPU sources), `pc1500` (board and modules), `lhconf` (ROM images, for `tools/text.py`). `tools/test_ce158.py` compares with results of `sail5801` that are written in the script.

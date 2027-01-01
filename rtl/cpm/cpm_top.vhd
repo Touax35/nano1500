@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tang Nano 20K top level of CP/M-5801: the KVM1500 bridge (keys and console over the USB serial
 -- link), the machine (cpm_core) and the screen on HDMI: the IWS Video Interface, or with
--- IWS => false a terminal. Description: nano/doc/cpm.md.
+-- IWS => false a terminal. Description: nano1500/doc/cpm.md.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;

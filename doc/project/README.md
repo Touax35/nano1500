@@ -1,11 +1,11 @@
-# nano documents
+# nano1500 documents
 
 SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 | Document | For | Content |
 |---|---|---|
-| [requirements.md](requirements.md) | Everyone | What `nano` must do, and how each requirement is verified |
+| [requirements.md](requirements.md) | Everyone | What `nano1500` must do, and how each requirement is verified |
 | [specification.md](specification.md) | Developer, integrator | The external behavior: pins, options, build variables, host programs |
 | [design.md](design.md) | FPGA and embedded developer | How the design is built, and why |
 | [user-guide.md](user-guide.md) | User | Build, load and use the board |

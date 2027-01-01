@@ -3,7 +3,7 @@
 SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
-This page specifies the link between the host and the FPGA of `nano`. The RTL is in `rtl/bridge/`, the host side in `host/`.
+This page specifies the link between the host and the FPGA of `nano1500`. The RTL is in `rtl/bridge/`, the host side in `host/`.
 
 ## Overview
 
@@ -84,7 +84,7 @@ All addresses are bytes. Multi-byte values are little-endian.
 | `0x0004` | STATUS | R/W | b0 link up, b1 console overrun, b2 aux overrun, b3 bad frame seen. Write 1 to clear b1..b3 |
 | `0x0005` | BAD\_FRAMES | R | count of dropped frames, wraps at 255 |
 | `0x0008` | CTRL | W | b0 = 1 pulses the emulator reset |
-| `0x000A`-`0x000B` | CONSOLE\_BAUD | R/W | 0 = default 2400, capped at 4000. These are the generics `C1_BAUD_DEF` and `C1_BAUD_MAX` of the bridge. The `nano` board sets both to 19200, because its CE-158 paces the line |
+| `0x000A`-`0x000B` | CONSOLE\_BAUD | R/W | 0 = default 2400, capped at 4000. These are the generics `C1_BAUD_DEF` and `C1_BAUD_MAX` of the bridge. The `nano1500` board sets both to 19200, because its CE-158 paces the line |
 | `0x000C` | KEY\_GAP\_MS | R/W | minimum time between two applied key events, default 25 ms (a tap must stay down and up longer than the 24 ROM key scans that the Sail model needs) |
 | `0x0010` | KEY\_EVENT | W stream | one byte per event: b7 1 = press, 0 = release. B6..4 column 0..7. B3..0 row 0..10 (rows above 10 are ignored). 32-entry queue |
 | `0x0011` | KEY\_CLEAR | W | any write releases all keys and empties the queue |

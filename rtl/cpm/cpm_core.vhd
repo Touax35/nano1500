@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- cpm_core: the CP/M-5801 machine of the Tang Nano 20K. Description: nano/doc/cpm.md.
+-- cpm_core: the CP/M-5801 machine of the Tang Nano 20K. Description: nano1500/doc/cpm.md.
 -- It starts from cpm5801/machine/rtl/cpm5801_core.vhd, with 64 KB of RAM, the disk hardware of
 -- microsd1500 and console registers in place of the serial lines.
 --

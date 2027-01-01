@@ -4,7 +4,7 @@ This report is for the maintainers of the PC-1500 workspace. It says what we bui
 
 ## Summary
 
-We added a VHDL version of the extended RAM of the Sail emulator (`XRAM=1`). We put it on the PC-1500 board of `nano`, and we preloaded the forthsh image into it. In simulation, forthsh now starts and runs. The board shows the CamelForth banner, then the RUN line `0      ok>_`. Typing `2 3 + .` and Enter gives `0      5 ok>_`, the same as Sail.
+We added a VHDL version of the extended RAM of the Sail emulator (`XRAM=1`). We put it on the PC-1500 board of `nano1500`, and we preloaded the forthsh image into it. In simulation, forthsh now starts and runs. The board shows the CamelForth banner, then the RUN line `0      ok>_`. Typing `2 3 + .` and Enter gives `0      5 ok>_`, the same as Sail.
 
 Four problems blocked this. All are fixed or avoided.
 
@@ -23,13 +23,13 @@ Nothing was tested on real hardware. All results come from GHDL simulation, and 
 - Preload: the generic `INIT_FILE` reads a text file of hex bytes when the design is elaborated. A synthesis puts the bytes into the block RAM. The format is one byte as two hex digits on each line, and line n is address n. Blank lines, comments and `0x` prefixes are not accepted and give wrong contents without an error.
 - `pc1500/tools/xram_img.py`: writes the preload file from binary images. Bytes that no image covers are 00.
 - `S0_SHADOW`: a generic that holds a copy of 4000H-47FFH. See finding 2.
-- `nano/rtl/pc1500_xram_emu.vhd`: the board of `pc1500_emu` plus the device. It has the same ports. `nano_top` and the testbench select it with the generic `XRAM`.
+- `nano1500/rtl/pc1500_xram_emu.vhd`: the board of `pc1500_emu` plus the device. It has the same ports. `nano_top` and the testbench select it with the generic `XRAM`.
 - `pc1500/tools/xram_rtl.sh`: tests the device (41, 57 and 59 checks in three configurations) and runs a Gowin synthesis check. The device uses 22 block RAMs. The whole design, with `S0_SHADOW` and the forthsh preload, uses 40 of the 46 block RAMs and 71% of the LUT4 of the GW2AR-18. It reaches 38 MHz, and the clock is 27 MHz.
 
 Debug tools added along the way:
 
-- `nano/tools/text.py` decodes the display RAM lines of `build/run.log` into text, with the character table of the system ROM.
-- `nano/tools/test.sh` takes these options: `XRAM`, `XRAM_INIT`, `WRLOG=LO-HI` (log CPU writes in a window, with the time in microseconds), `BUS=T0-T1` (log every bus cycle in a time window), and `LONG=FROM,MS` (hold some keys longer).
+- `nano1500/tools/text.py` decodes the display RAM lines of `build/run.log` into text, with the character table of the system ROM.
+- `nano1500/tools/test.sh` takes these options: `XRAM`, `XRAM_INIT`, `WRLOG=LO-HI` (log CPU writes in a window, with the time in microseconds), `BUS=T0-T1` (log every bus cycle in a time window), and `LONG=FROM,MS` (hold some keys longer).
 
 ## Findings
 
@@ -87,7 +87,7 @@ One limit stays. forthsh does not read the keyboard while it evaluates a line. A
 ## How to reproduce
 
 ```sh
-cd nano
+cd nano1500
 make -C ../forth5801/forthsh image      # builds the image with the KEY? fix
 ../pc1500/tools/xram_img.py $PWD/build/forthsh.hex \
     0000:../forth5801/forthsh/forthsh.img 8000:../forth5801/forthsh/forthsh.boot
@@ -97,9 +97,9 @@ XRAM=1 XRAM_INIT=$PWD/build/forthsh.hex tools/test.sh 900 \
 tools/text.py build/run.log
 ```
 
-This run takes a few minutes of host time. `nano/README.md` and `pc1500/devices/pc1500_xram/README.md` have the details and the key pair format.
+This run takes a few minutes of host time. `nano1500/README.md` and `pc1500/devices/pc1500_xram/README.md` have the details and the key pair format.
 
 ## Open points
 
-1. Test the design on the Tang Nano 20K. The bitstream with forthsh is `nano/build/nano_forthsh.fs`. It is not committed.
+1. Test the design on the Tang Nano 20K. The bitstream with forthsh is `nano1500/build/nano_forthsh.fs`. It is not committed.
 2. No automatic test covers the `KEY?` fix. The fake ROM of `cam5801` has no key state, so only a run on the board shows it.

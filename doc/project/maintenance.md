@@ -15,7 +15,7 @@ Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 The test ids are in [test-plan.md](test-plan.md). Before a release, run all of them and write [test-report.md](test-report.md).
 
-## Other repositories that use nano
+## Other repositories that use nano1500
 
 | Repository | What it uses |
 |---|---|
@@ -32,7 +32,7 @@ The bitstream holds the ROMs of the PC-1500, the CE-158 and the CE-150, taken fr
 
 ## History
 
-The bridge was the repository `kvm1500` until 2026-12. Its history stays in that repository, with a Verilog version of the bridge that `nano` does not have.
+The bridge was the repository `kvm1500` until 2026-12. Its history stays in that repository, with a Verilog version of the bridge that `nano1500` does not have.
 
 ## Known problems
 

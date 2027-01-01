@@ -1,4 +1,4 @@
-# nano: a PC-1500 on the Tang Nano 20K, shown and typed through the KVM1500 bridge
+# nano1500: a PC-1500 on the Tang Nano 20K, shown and typed through the KVM1500 bridge
 
 This folder puts the VHDL PC-1500 board in the FPGA of the Tang Nano 20K. The board sits behind
 the KVM1500 UART bridge ([doc/protocol.md](doc/protocol.md)). A host window sends the keys and shows the screen. The window is the
