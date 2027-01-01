@@ -6,6 +6,8 @@
 --   DIR, on the PC-1500 keyboard matrix
 --   SAVE 1 T.COM, on the serial line: a write to the card
 --   TYPE HELLO.TXT again, after the write
+-- Every byte of the console goes to CON_RAW, as a number. With IWS, one frame of the picture goes to
+-- SCREEN at the end, one character a pixel. tools/cpm_screen.py compares the two.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -16,7 +18,10 @@ entity tb_cpm is
     generic (
         IMAGE   : string := "card.hex";
         DUMP    : string := "dump.hex";
-        CON_LOG : string := "console.log"
+        CON_LOG : string := "console.log";
+        CON_RAW : string := "console.raw";
+        SCREEN  : string := "screen.txt";
+        IWS     : boolean := true
     );
 end entity;
 
@@ -32,16 +37,63 @@ architecture sim of tb_cpm is
     signal sd_clk, sd_cs_n, sd_mosi, sd_miso : std_logic;
     signal tail : string(1 to 64) := (others => ' ');    -- the last characters printed
     signal nchar : natural := 0;
+    -- the picture. vclk only runs at the end, to save time
+    signal vclk, vgo, vdone : std_logic := '0';
+    signal v_cell   : std_logic_vector(10 downto 0);
+    signal v_text, v_color, v_graph, v_font_d, v_user_d : std_logic_vector(7 downto 0);
+    signal v_font_a : std_logic_vector(12 downto 0);
+    signal v_user_a : std_logic_vector(11 downto 0);
+    signal v_mode, v_dot : std_logic_vector(2 downto 0);
+    signal v_ma     : std_logic_vector(13 downto 0);
+    signal v_ra     : std_logic_vector(4 downto 0);
+    signal v_de, v_cursor, v_hs, v_vs, v_hde, v_frame, hs, vs, de : std_logic;
+    signal rgb      : std_logic_vector(23 downto 0);
 begin
     clk <= not clk after TCLK / 2;
 
     dut : entity work.cpm_core
-        generic map (CLK_PER_POS => 4)
+        generic map (CLK_PER_POS => 4, IWS => IWS)
         port map (clk => clk, rst => rst, keys => keys,
                   con_rx_data => rx_d, con_rx_valid => rx_v, con_rx_ready => rx_r,
                   con_tx_data => tx_d, con_tx_wr => tx_wr, con_tx_ready => '1',
                   sd_clk => sd_clk, sd_cs_n => sd_cs_n, sd_mosi => sd_mosi, sd_miso => sd_miso,
+                  vclk => vclk, v_cell => v_cell, v_text => v_text, v_color => v_color, v_graph => v_graph,
+                  v_font_a => v_font_a, v_font_d => v_font_d, v_user_a => v_user_a, v_user_d => v_user_d,
+                  v_mode => v_mode, v_ma => v_ma, v_ra => v_ra, v_dot => v_dot, v_de => v_de, v_cursor => v_cursor,
+                  v_hs => v_hs, v_vs => v_vs, v_hde => v_hde, v_frame => v_frame,
                   dbg_pv => pv, dbg_ad => open);
+
+    g_iws : if IWS generate
+        vclk <= not vclk after 500 ps when vgo = '1' else '0';
+        display : entity work.iws_display
+            port map (clk => vclk, v_cell => v_cell, v_text => v_text, v_color => v_color, v_graph => v_graph,
+                      v_font_a => v_font_a, v_font_d => v_font_d, v_user_a => v_user_a, v_user_d => v_user_d,
+                      mode => v_mode, v_ma => v_ma, v_ra => v_ra, v_dot => v_dot, v_de => v_de, v_cursor => v_cursor,
+                      v_hs => v_hs, v_vs => v_vs, v_hde => v_hde, v_frame => v_frame,
+                      rgb => rgb, hs => hs, vs => vs, de => de);
+        picture : process
+            file f : text open write_mode is SCREEN;
+            variable l : line;
+            variable n : natural := 0;
+        begin
+            -- the registers are taken at a vertical blanking: show the frame after it
+            wait until rising_edge(vclk) and v_frame = '1';
+            while n < 1280 * 720 loop
+                wait until rising_edge(vclk);
+                if de = '1' then
+                    if rgb = x"000000" then write(l, '.'); else write(l, '#'); end if;
+                    n := n + 1;
+                    if n mod 1280 = 0 then writeline(f, l); end if;
+                end if;
+            end loop;
+            vdone <= '1';
+            wait;
+        end process;
+    end generate g_iws;
+    g_term : if not IWS generate
+        vdone <= '1';
+        v_cell <= (others => '0'); v_font_a <= (others => '0'); v_user_a <= (others => '0');
+    end generate g_term;
 
     sd_miso <= 'H';
     card : entity work.sd_card_model
@@ -50,13 +102,16 @@ begin
 
     console : process (clk)
         file f : text open write_mode is CON_LOG;
-        variable l : line;
+        file r : text open write_mode is CON_RAW;
+        variable l, lr : line;
         variable c : character;
     begin
         if rising_edge(clk) and tx_wr = '1' then
             c := character'val(to_integer(unsigned(tx_d)));
             tail <= tail(2 to 64) & c;
             nchar <= nchar + 1;
+            write(lr, character'pos(c));
+            writeline(r, lr);
             if c = LF then
                 writeline(f, l);
                 flush(f);
@@ -130,7 +185,10 @@ begin
 
         assert pv = '1' report "FAILED: PV is not 1" severity error;
         dump_req <= '1';
-        wait for 1 us;
+        wait for 1 ms;                                       -- the last character reaches the screen
+        vgo <= '1';
+        if vdone /= '1' then wait until vdone = '1' for 20 ms; end if;
+        assert vdone = '1' report "FAILED: no picture" severity error;
         report "PASS";
         finish;
     end process;

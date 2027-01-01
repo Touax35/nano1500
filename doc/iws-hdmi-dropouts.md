@@ -46,6 +46,7 @@ Not yet recorded:
 | Third build, 30 Hz, new PLL setting and fault LED | 37.8 MHz, 1680 pixels a line | 27 MHz x 7, compare rate 27 MHz | The user saw many more dropouts |
 | Diagnostic build, 30 Hz | 37.125 MHz | Same as the earlier build | No dropout in the typing test, with seeds 2, 5 and 6 |
 | Smaller build, 30 Hz, of 1 January 2027 | 37.8 MHz, 1680 pixels a line | Same as the third build | No dropout in the typing test, with seeds 4, 5 and 6 |
+| CP/M build with the IWS card, 30 Hz, of 1 January 2027 | 37.8 MHz, 1680 pixels a line | Same as the third build | No dropout in the typing test and with scrolling text, with seed 1 |
 
 The third build keeps the line rate (22.5 kHz) and the frame rate (30 Hz). Its pixel clock is 1.8% above 37.125 MHz. HDMI usually allows 0.5%. This was a possible reason why it was worse, but the smaller build has the same clock and no dropouts. The comparison was short and rests on the observation of the user only.
 
@@ -82,8 +83,12 @@ The fixed picture was not tested on the monitor, because this build has no dropo
 | Standard test, 1 January 2027 | Smaller, seed 5 | 0 |
 | Standard test, 1 January 2027 | Smaller, seed 4 | 0 |
 | Standard test, 1 January 2027 | Smaller, seed 6 | 0 |
+| Scrolling text (`DUMP` of three programs, 905 lines), 78 s, 1 January 2027 | CP/M, seed 1 | 0 |
+| Standard test, 1 January 2027 | CP/M, seed 1 | 0 |
 
 The standard test types 240 letters in lines of 40, in about one minute. The tests with the earlier and the diagnostic build were done in turn, so a slow change of the board, the cable or the monitor does not explain the result. Every letter reached the PC-1500 in all tests.
+
+The CP/M build is another computer with the same card and the same HDMI output (`cpm.md`). Its color registers are 7 tiles or more from the serializers. It agrees with the two main suspects below, but it does not separate them.
 
 The smaller build was tested on another day, one minute for each seed, and the earlier build was not tested again in that session. A rare dropout can still be missed in one minute.
 
@@ -222,7 +227,7 @@ The `ON` key (F12 in the window) stops a program.
 
 | Item | State |
 |---|---|
-| Board | Runs the smaller build, `build/small_iws/nano_iws_s6.fs` (37.8 MHz). It is in SRAM, so a power-off removes it. LED 0 shows the link to the host. LED 5 is the fault LED |
+| Board | Runs the CP/M build, `build/cpm_iws/nano_cpm_s1.fs` (37.8 MHz). It is in SRAM, so a power-off removes it. LED 0 shows the link to the host. This build has no fault LED |
 | `build/small_iws/` | The smaller build: netlist, and bitstream and layout of seeds 4, 5 and 6 |
 | `board/nano_iws.fs` | The third build (37.8 MHz, fault LED). It is not the build on the board |
 | `tools/hdmi_typing.py` | The scripted typing test |

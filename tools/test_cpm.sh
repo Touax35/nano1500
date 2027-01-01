@@ -4,13 +4,20 @@
 #   1. the terminal (sim/tb_terminal.vhd);
 #   2. CP/M on cpm_core (sim/tb_cpm.vhd): boot from the SD card model, commands on the serial line
 #      and on the PC-1500 keyboard, a write to the card. Then the card is checked with cpmtools.
-# STOP=TIME limits the simulation. Needs GHDL (GHDL=), cpmtools, ../cpu5801, ../pc1500,
+#   3. the screen: the text that the console got must be in the picture (tools/cpm_screen.py).
+# VIDEO=terminal tests the machine without the IWS Video Interface (cpm_top with IWS => false).
+# BUILD= sets the directory (default build/cpm). STOP=TIME limits the simulation. Needs GHDL (GHDL=), cpmtools, ../cpu5801, ../pc1500,
 # ../cpm5801, ../as5801.
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 GHDL=${GHDL:-$(command -v ghdl || echo "$HOME/ghdl/bin/ghdl")}
-B=$HERE/build/cpm/sim
+VIDEO=${VIDEO:-iws}
+case $VIDEO in
+    iws) IWS=true; B=${BUILD:-$HERE/build/cpm}/sim ;;
+    terminal) IWS=false; B=${BUILD:-$HERE/build/cpm}/sim_terminal ;;
+    *) echo "VIDEO is iws or terminal" >&2; exit 2 ;;
+esac
 rm -rf "$B"; mkdir -p "$B/cpu5801" "$B/term"
 
 "$GHDL" -a --std=08 --workdir="$B/term" "$HERE/rtl/video/cpm/terminal.vhd" "$HERE/sim/tb_terminal.vhd"
@@ -36,12 +43,12 @@ ghdl_a() { "$GHDL" -a -O2 --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" "$@";
 for f in $(cat "$B/cpu5801.files"); do
     "$GHDL" -a -O2 --std=08 -frelaxed --work=cpu5801 --workdir="$B/cpu5801" "$f"
 done
-# the machine without the bridge frames, the video and the top level
-ghdl_a $(grep -vE 'gowin|font|tmds|hdmi_out|text_|terminal|cpm_top|kvm_bridge|frame_|uart_|sync_fifo|kvm_pkg' "$B/rtl.files") \
+# the machine without the bridge frames, the HDMI output, the terminal and the top level
+ghdl_a $(grep -vE '/(gowin|font|tmds|hdmi|iws_hdmi|text_|terminal|cpm_top|kvm_bridge|frame_|uart_|sync_fifo|kvm_pkg)[^/]*$' "$B/rtl.files") \
     "$ROOT/pc1500/devices/microsd1500/rtl/sd_pkg.vhd" "$ROOT/pc1500/devices/microsd1500/tb/sd_card_model.vhd" \
     "$HERE/sim/tb_cpm.vhd"
 "$GHDL" -e -O2 --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_cpm" tb_cpm 2>&1 | grep -v "ld: warning" || true
-(cd "$B" && ./tb_cpm --ieee-asserts=disable ${STOP:+--stop-time=$STOP} 2>&1) > "$B/run.log" || true
+(cd "$B" && ./tb_cpm -gIWS=$IWS --ieee-asserts=disable ${STOP:+--stop-time=$STOP} 2>&1) > "$B/run.log" || true
 grep -v "ld: warning" "$B/run.log" || true
 cat "$B/console.log"
 grep -q "PASS" "$B/run.log"
@@ -57,4 +64,5 @@ open(sys.argv[3], 'wb').write(img)
 EOF
 (cd "$B" && cpmls -f cpm5801 after.img) | tee "$B/ls.txt"
 grep -qi "t.com" "$B/ls.txt"
-echo "PASS: CP/M on the nano machine"
+[ "$IWS" = false ] || python3 "$HERE/tools/cpm_screen.py" "$B/console.raw" "$B/screen.txt"
+echo "PASS: CP/M on the nano machine, video: $VIDEO"

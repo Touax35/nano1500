@@ -20,7 +20,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `rtl/nano_top.vhd` | Top level of the PC-1500 build: `nano_sys`. |
 | `rtl/nano_iws_top.vhd`, `rtl/video/iws/` | Top level with the IWS Video Interface on HDMI. See [doc/iws.md](doc/iws.md). |
 | `rtl/video/common/` | HDMI output for both video units: PLL, TMDS encoder, serializers. |
-| `rtl/video/cpm/` | Video of the CP/M computer: terminal and text picture. See [doc/cpm.md](doc/cpm.md). |
+| `rtl/video/cpm/` | Video of the `terminal` build of the CP/M computer: terminal and text picture. See [doc/cpm.md](doc/cpm.md). |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `sim/tb_nano_top.vhd`, `sim/bridge/`, `tools/test_bridge.sh` | Testbenches of the top level and of the bridge. |
 | `host/kvm1500d.py` | The daemon: serial port, 50 ms cycle, pseudo-terminals, control socket. |
@@ -225,12 +225,12 @@ This found the first board problem. The board followed the simulation for 392,00
 
 ## CP/M
 
-A second design makes the board a CP/M computer: LH5801, 64 KB of RAM, the disks on the microSD card, the screen on HDMI, and the PC-1500 keyboard or a serial keyboard. It is not a PC-1500. See [doc/cpm.md](doc/cpm.md).
+A second design makes the board a CP/M computer: LH5801, 64 KB of RAM, the disks on the microSD card, the screen on HDMI with the IWS Video Interface, and the PC-1500 keyboard or a serial keyboard. It is not a PC-1500. See [doc/cpm.md](doc/cpm.md).
 
 ## Test
 
 ```sh
-tools/test_cpm.sh                         # CP/M: terminal and boot
+tools/test_cpm.sh                         # CP/M: terminal, boot and screen
 tools/test_bridge.sh                      # bridge testbenches
 .venv/bin/python host/test_host.py        # host side against a software FPGA
 tools/test.sh 1500                        # the board boots

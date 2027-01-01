@@ -12,6 +12,10 @@
 --        F002       written bytes are lost (LST)
 --        F003       reads 1A (RDR), written bytes are lost (PUN)
 --        F004-F00F  LH5810 of the PC-1500 keyboard: PA drives the columns, ON on PB7
+--   With IWS, the IWS Video Interface (pc1500/devices/iws) without its ROM:
+--        5000-7FFF  character, color, graphics and video RAM, CRT controller
+--        D400-D4FF  mode register
+--        Its display side goes outside, through the v_* ports.
 --
 -- The keyboard matrix drives the CPU IN port, as in rtl/pc1500_emu.vhd.
 library ieee;
@@ -20,7 +24,10 @@ use ieee.numeric_std.all;
 
 entity cpm_core is
     generic (
-        CLK_PER_POS : positive := 8                   -- clk periods per pOS period (LH5801)
+        CLK_PER_POS : positive := 8;                  -- clk periods per pOS period (LH5801)
+        IWS         : boolean  := true;               -- the IWS Video Interface is on the bus
+        IWS_H_BACK  : positive := 250;                -- HDMI timing, for the PLL of iws_hdmi
+        IWS_BLINK   : natural range 0 to 3 := 2       -- see MC6845
     );
     port (
         clk          : in  std_logic;
@@ -39,6 +46,27 @@ entity cpm_core is
         sd_cs_n      : out std_logic;
         sd_mosi      : out std_logic;
         sd_miso      : in  std_logic;
+        -- display side of the IWS card (see iws_video)
+        vclk         : in  std_logic := '0';
+        vrst         : in  std_logic := '0';
+        v_cell       : in  std_logic_vector(10 downto 0) := (others => '0');
+        v_text       : out std_logic_vector(7 downto 0);
+        v_color      : out std_logic_vector(7 downto 0);
+        v_graph      : out std_logic_vector(7 downto 0);
+        v_font_a     : in  std_logic_vector(12 downto 0) := (others => '0');
+        v_font_d     : out std_logic_vector(7 downto 0);
+        v_user_a     : in  std_logic_vector(11 downto 0) := (others => '0');
+        v_user_d     : out std_logic_vector(7 downto 0);
+        v_mode       : out std_logic_vector(2 downto 0);
+        v_ma         : out std_logic_vector(13 downto 0);
+        v_ra         : out std_logic_vector(4 downto 0);
+        v_dot        : out std_logic_vector(2 downto 0);
+        v_de         : out std_logic;
+        v_cursor     : out std_logic;
+        v_hs         : out std_logic;
+        v_vs         : out std_logic;
+        v_hde        : out std_logic;
+        v_frame      : out std_logic;
         -- for the testbench and the LEDs
         dbg_pv       : out std_logic;
         dbg_ad       : out std_logic_vector(15 downto 0)
@@ -58,8 +86,8 @@ architecture rtl of cpm_core is
         := (others => (others => '0'))
         -- synthesis translate_on
         ;
-    signal ram_do, rom_do, disk_do, kb_do, con_do : std_logic_vector(7 downto 0);
-    signal rom_sel, ram_oe, ram_we, rom_oe, disk_oe, kb_oe, con_oe : std_logic;
+    signal ram_do, rom_do, disk_do, kb_do, con_do, iws_do : std_logic_vector(7 downto 0);
+    signal rom_sel, ram_oe, ram_we, rom_oe, disk_oe, kb_oe, con_oe, iws_oe : std_logic;
 
     signal kb_ncs2 : std_logic;
     signal pa_i, pa_o, pa_oe, pb_i, pb_o, pb_oe : std_logic_vector(7 downto 0);
@@ -166,6 +194,29 @@ begin
         x"1A"                                  when "11",
         x"00"                                  when others;
 
+    -- IWS Video Interface. PV and DME0 only select its ROM, which is not there.
+    g_iws : if IWS generate
+        card : entity work.iws_video
+            generic map (H_BACK => IWS_H_BACK, BLINK_BIT => IWS_BLINK, ROM_ON => false, ASCII => true)
+            port map (
+                clk => clk, RESET => rst, PHI_OS => pos,
+                AD => ad, DI => dbus, DO => iws_do, DOE => iws_oe,
+                ME1 => me1, RW => rwn, DME0 => '0', PV => '1',
+                vclk => vclk, vrst => vrst, v_cell => v_cell, v_text => v_text, v_color => v_color,
+                v_graph => v_graph, v_font_a => v_font_a, v_font_d => v_font_d,
+                v_user_a => v_user_a, v_user_d => v_user_d,
+                v_ma => v_ma, v_ra => v_ra, v_dot => v_dot, v_de => v_de, v_cursor => v_cursor,
+                v_hs => v_hs, v_vs => v_vs, v_hde => v_hde, v_frame => v_frame,
+                mode => v_mode, crtc_r1 => open, crtc_r10 => open, crtc_cursor => open);
+    end generate g_iws;
+    g_no_iws : if not IWS generate
+        iws_do <= (others => '0'); iws_oe <= '0';
+        v_text <= (others => '0'); v_color <= (others => '0'); v_graph <= (others => '0');
+        v_font_d <= (others => '0'); v_user_d <= (others => '0'); v_mode <= (others => '0');
+        v_ma <= (others => '0'); v_ra <= (others => '0'); v_dot <= (others => '0');
+        v_de <= '0'; v_cursor <= '0'; v_hs <= '0'; v_vs <= '0'; v_hde <= '0'; v_frame <= '0';
+    end generate g_no_iws;
+
     bus_mux : process (all)
         function gate(d : std_logic_vector; en : std_logic) return std_logic_vector is
         begin
@@ -173,7 +224,8 @@ begin
         end function;
     begin
         ext_bus <= gate(rom_do, rom_oe) or gate(ram_do, ram_oe) or gate(disk_do, disk_oe)
-                   or gate(kb_do, kb_oe) or gate(con_do, con_oe);
+                   or gate(kb_do, kb_oe) or gate(con_do, con_oe)
+                   or gate(iws_do, iws_oe);
     end process;
 
     dbg_pv <= pv;
