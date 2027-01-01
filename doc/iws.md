@@ -66,6 +66,7 @@ The manual of the card has all commands. See the specification for the source.
 |---|---|
 | `../pc1500/tools/iws_rtl.sh` | Bus test of the card and synthesis checks |
 | `tools/test_iws_display.py` | One picture of the display unit for 80 and 40 columns, compared pixel by pixel with a model |
+| `tools/test_iws_crtc.py` | Scrolling, windows, row heights and cursor shapes through the CRT controller, compared with a model (about a minute). See `../pc1500/devices/iws/doc/CRTC.md` |
 | `tools/test_iws.py` | A BASIC session on the board in GHDL, with the ROM of the card. It can take more than an hour |
 | `tools/test_iws.py --type 'PRINT 123'` | Types your lines and prints each screen |
 
