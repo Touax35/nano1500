@@ -11,7 +11,7 @@ nano_iws_top --- nano_sys --- pc1500_emu --- iws_video (ROM, RAMs, mode register
                      `------- hdmi_out ---> HDMI
 ```
 
-`MC6845` (`pc1500/components/rtl/MC6845.vhd`) gives the address of each cell, the cursor and the sync of the HDMI mode. `iws_display` makes the pixels, and `hdmi_out` sends them.
+`MC6845` (`pc1500/components/rtl/MC6845.vhd`) gives the address of each cell, the cursor and the sync of the HDMI mode. `iws_display` (`pc1500/devices/iws/rtl/iws_display.vhd`) makes the pixels, and `hdmi_out` sends them.
 
 ## Build and load
 

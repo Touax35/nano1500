@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- iws_hdmi: the picture of the IWS Video Interface on the HDMI connector,
--- 1280 x 720 at 30 Hz (pixel clock 37.8 MHz). iws_display and ../common/hdmi_out. The CRT
+-- 1280 x 720 at 30 Hz (pixel clock 37.8 MHz). iws_display (pc1500/devices/iws/rtl) and ../common/hdmi_out. The CRT
 -- controller of the card makes the sync, on the pixel clock of this unit.
 -- The PLL multiplies the 27 MHz clock by 7 and does not divide it first. Its phase
 -- comparator then runs at 27 MHz. The exact 37.125 MHz of the standard mode needs a

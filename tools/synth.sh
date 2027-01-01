@@ -49,7 +49,7 @@ if [ "${IWS:-0}" = 1 ]; then
     [ "${XRAM:-0}" = 1 ] && { echo "IWS=1 and XRAM=1 use the same addresses" >&2; exit 1; }
     TOP=nano_iws_top; V=$HERE/rtl/video
     "$GHDL" -a --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" $V/common/gowin_prims.vhd $V/common/tmds_encoder.vhd \
-        $V/common/hdmi_out.vhd $V/iws/iws_display.vhd $V/iws/iws_hdmi.vhd $HERE/rtl/nano_iws_top.vhd
+        $V/common/hdmi_out.vhd $ROOT/pc1500/devices/iws/rtl/iws_display.vhd $V/iws/iws_hdmi.vhd $HERE/rtl/nano_iws_top.vhd
     XG=; [ "${DBG:-0}" = 1 ] && XG=-gDBG=true
     [ "${CE155:-1}" = 0 ] && XG="$XG -gCE155=false"
     [ "${CE150:-1}" = 0 ] && XG="$XG -gCE150=false"

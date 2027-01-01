@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Run sim/tb_iws_display.vhd in GHDL and compare every pixel of its two frames with a
+"""Run pc1500/devices/iws/tb/tb_iws_display.vhd in GHDL and compare every pixel of its two frames with a
 model of the picture, made from the font EPROM and the same memory contents.
 Writes PNG copies in build/iws_display/, or in BUILD=, which it empties first. Needs GHDL (GHDL=)."""
 import os, shutil, struct, subprocess, sys, zlib
@@ -78,8 +78,8 @@ def main():
     shutil.rmtree(B, ignore_errors=True)
     B.mkdir(parents=True)
     iws = ROOT / 'pc1500/devices/iws/rtl'
-    files = [ROOT / 'pc1500/components/rtl/MC6845.vhd', iws / 'iws_rom_pkg.vhd', iws / 'iws_video.vhd', HERE / 'rtl/video/iws/iws_display.vhd',
-             HERE / 'sim/tb_iws_display.vhd']
+    files = [ROOT / 'pc1500/components/rtl/MC6845.vhd', iws / 'iws_rom_pkg.vhd', iws / 'iws_video.vhd', iws / 'iws_display.vhd',
+             iws.parent / 'tb/tb_iws_display.vhd']
     std = ['--std=08', '-frelaxed', f'--workdir={B}']
     subprocess.run([GHDL, '-a', *std, *map(str, files)], check=True)
     subprocess.run([GHDL, '--elab-run', *std, 'tb_iws_display', '--ieee-asserts=disable'], cwd=B, check=True)
