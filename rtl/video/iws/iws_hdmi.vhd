@@ -1,8 +1,12 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- iws_hdmi: the picture of the IWS Video Interface on the HDMI connector,
--- 1280 x 720 at 30 Hz (pixel clock 37.125 MHz). iws_display and ../common/hdmi_out.
+-- 1280 x 720 at 30 Hz (pixel clock 37.8 MHz). iws_display and ../common/hdmi_out.
+-- The PLL multiplies the 27 MHz clock by 7 and does not divide it first. Its phase
+-- comparator then runs at 27 MHz. The exact 37.125 MHz of the standard mode needs a
+-- division by 8 (3.375 MHz, close to the 3 MHz minimum). With 1680 dots a line, not
+-- 1650, the line rate stays 22.5 kHz and the frame rate 30 Hz.
 -- At 60 Hz (serial clock 371.25 MHz) the monitor of the test board lost its
--- synchronization again and again. At 30 Hz it did not.
+-- synchronization again and again.
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -28,6 +32,7 @@ entity iws_hdmi is
         crtc_r11   : in  std_logic_vector(4 downto 0);
         crtc_start  : in std_logic_vector(13 downto 0);
         crtc_cursor : in std_logic_vector(13 downto 0);
+        vid_rst    : out std_logic;                     -- the video side is in reset
         -- HDMI connector
         tmds_clk_p : out std_logic;
         tmds_clk_n : out std_logic;
@@ -42,9 +47,11 @@ architecture rtl of iws_hdmi is
     signal hs, vs, de : std_logic;
 begin
     pix_clk <= pclk;
+    vid_rst <= prst;
 
     display : entity work.iws_display
-        generic map (BLINK_BIT => 2)        -- the same blink times as at 60 Hz
+        generic map (H_BACK => 250,         -- 1680 dots a line
+                     BLINK_BIT => 2)        -- the same blink times as at 60 Hz
         port map (
             clk => pclk, rst => prst,
             v_cell => v_cell, v_text => v_text, v_color => v_color, v_graph => v_graph,
@@ -55,7 +62,7 @@ begin
             rgb => rgb, hs => hs, vs => vs, de => de);
 
     tx : entity work.hdmi_out
-        generic map (IDIV_SEL => 7, FBDIV_SEL => 54, ODIV_SEL => 4)    -- 185.625 MHz
+        generic map (IDIV_SEL => 0, FBDIV_SEL => 6, ODIV_SEL => 4)     -- 189 MHz
         port map (
             clk_27m => clk_27m, reset => reset, pix_clk => pclk, pix_rst => prst,
             rgb => rgb, hs => hs, vs => vs, de => de,

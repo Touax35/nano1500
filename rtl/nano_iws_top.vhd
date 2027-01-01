@@ -2,6 +2,8 @@
 -- Tang Nano 20K top level with the IWS Video Interface: the PC-1500 board and the bridge of
 -- nano_top, plus the card (in pc1500_emu) and its picture on the HDMI connector (video/iws).
 -- The card takes the addresses of the CE-158 and of the microSD interface, so both are out.
+-- LED 5 is not the heartbeat here. It comes on, and stays on until S1, when the video side
+-- goes into reset after its start: the video PLL has lost its lock.
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -28,6 +30,11 @@ end entity;
 
 architecture rtl of nano_iws_top is
     signal pix_clk : std_logic;
+    signal sys_led : std_logic_vector(5 downto 0);
+    signal vid_rst : std_logic;
+    signal vsync, bsync : std_logic_vector(1 downto 0) := "00";
+    signal settle : natural range 0 to CLK_HZ := 0;        -- 1 s without a video reset
+    signal vid_lost : std_logic := '0';
     signal v_cell : std_logic_vector(10 downto 0);
     signal v_text : std_logic_vector(7 downto 0);
     signal v_color : std_logic_vector(7 downto 0);
@@ -45,10 +52,26 @@ architecture rtl of nano_iws_top is
     signal start : std_logic_vector(13 downto 0);
     signal cursor : std_logic_vector(13 downto 0);
 begin
+    -- a loss of lock of the video PLL, kept for the LED
+    process (clk) begin
+        if rising_edge(clk) then
+            vsync <= vsync(0) & vid_rst;
+            bsync <= bsync(0) & btn_rst;
+            if bsync(1) = '1' then
+                settle <= 0; vid_lost <= '0';
+            elsif settle /= CLK_HZ then
+                if vsync(1) = '1' then settle <= 0; else settle <= settle + 1; end if;
+            elsif vsync(1) = '1' then
+                vid_lost <= '1';
+            end if;
+        end if;
+    end process;
+    led <= (not vid_lost) & sys_led(4 downto 0);           -- active low
+
     sys : entity work.nano_sys
         generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE155 => CE155, CE150 => CE150, IWS => true)
         port map (
-            clk => clk, btn_rst => btn_rst, uart_rx => uart_rx, uart_tx => uart_tx, led => led,
+            clk => clk, btn_rst => btn_rst, uart_rx => uart_rx, uart_tx => uart_tx, led => sys_led,
             sd_clk => open, sd_cs_n => open, sd_mosi => open, sd_miso => '1',
             iws_vclk => pix_clk, iws_cell => v_cell, iws_text => v_text, iws_color => v_color,
             iws_graph => v_graph, iws_font_a => v_font_a, iws_font_d => v_font_d,
@@ -58,7 +81,7 @@ begin
 
     hdmi : entity work.iws_hdmi
         port map (
-            clk_27m => clk, reset => btn_rst, pix_clk => pix_clk,
+            clk_27m => clk, reset => btn_rst, pix_clk => pix_clk, vid_rst => vid_rst,
             v_cell => v_cell, v_text => v_text, v_color => v_color, v_graph => v_graph,
             v_font_a => v_font_a, v_font_d => v_font_d, v_user_a => v_user_a, v_user_d => v_user_d,
             mode => mode, crtc_r1 => r1, crtc_r6 => r6, crtc_r9 => r9, crtc_r10 => r10,

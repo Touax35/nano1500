@@ -19,7 +19,8 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `rtl/nano_sys.vhd` | The bridge, the board and the debug block. |
 | `rtl/nano_top.vhd` | Top level of the PC-1500 build: `nano_sys`. |
 | `rtl/nano_iws_top.vhd`, `rtl/video/iws/` | Top level with the IWS Video Interface on HDMI. See [doc/iws.md](doc/iws.md). |
-| `rtl/video/common/` | HDMI output for the video units: PLL, TMDS encoder, serializers. |
+| `rtl/video/common/` | HDMI output for both video units: PLL, TMDS encoder, serializers. |
+| `rtl/video/cpm/` | Video of the CP/M computer: terminal and text picture. See [doc/cpm.md](doc/cpm.md). |
 | `sim/tb_pc1500_emu.vhd` | GHDL testbench: runs the ROM, taps keys, prints the display RAM. |
 | `sim/tb_nano_top.vhd`, `sim/bridge/`, `tools/test_bridge.sh` | Testbenches of the top level and of the bridge. |
 | `host/kvm1500d.py` | The daemon: serial port, 50 ms cycle, pseudo-terminals, control socket. |
@@ -70,9 +71,9 @@ To preload the RAM, make a hex file and give it as `XRAM_INIT` (an absolute path
 XRAM=1 XRAM_INIT=$PWD/build/forthsh.hex tools/synth.sh
 ```
 
-Use `NEW` in BASIC, not `NEW0`. `NEW0` measures the memory and changes a byte of the image (00C5H in forthsh), so `CALL &0` stops at the banner. The preload also holds the 4000H-47FFH part of the image, which is in the user RAM of the board and not in the XRAM. `pc1500_xram_emu` turns on `S0_SHADOW` for this when a file is given.
+Do not type `NEW` or `NEW0` before `CALL &0`. `NEW0` measures the memory and changes a byte of the image (00C5H in forthsh), and `NEW` writes on 0000H. The preload also holds the 4000H-47FFH part of the image, which is in the user RAM of the board and not in the XRAM. `pc1500_xram_emu` turns on `S0_SHADOW` for this when a file is given.
 
-Then the board starts with forthsh in memory. Press ON, then DEL, then type `NEW`, then `CALL &0`. The display shows the banner and then the RUN line `0      ok>_`. `2 3 + .` and Enter then give `0      5 ok>_`, as in Sail. The default key hold of 40 ms is long enough. `LONG=FROM,MS` holds the taps from index FROM longer. forthsh does not read the keyboard while it evaluates a line, about 0.3 s for `2 3 + .`, so add idle taps (`18`) after Enter before you type more. Use an image built from the current `forth5801`: older images lose the first key (see `FORTHSH_REPORT.md`, finding 3). The file is a text file of hex bytes, one on each line, line n for address n. See `../pc1500/devices/pc1500_xram/README.md` for the format and its limits.
+Then the board starts with forthsh in memory. Press ON, then DEL, then type `CALL &0`. The display shows the banner and then the RUN line `0      ok>_`. `2 3 + .` and Enter then give `0      5 ok>_`, as in Sail. The default key hold of 40 ms is long enough. `LONG=FROM,MS` holds the taps from index FROM longer. forthsh does not read the keyboard while it evaluates a line, about 0.3 s for `2 3 + .`, so add idle taps (`18`) after Enter before you type more. Use an image built from the current `forth5801`: older images lose the first key (see `FORTHSH_REPORT.md`, finding 3). The file is a text file of hex bytes, one on each line, line n for address n. See `../pc1500/devices/pc1500_xram/README.md` for the format and its limits.
 
 Load the board and open the window with one command (needs `board/nano.fs` and the `.venv`, see below):
 
@@ -220,9 +221,14 @@ This found the first board problem. The board followed the simulation for 392,00
 - Checked on a Tang Nano 20K with the CE-158 (`tools/hw_ce158.py`): `LPRINT` in the default format, at 2400 8N1 and at 300 7E1, and `TERMINAL` in both directions. The design uses 78% of the LUT4 and 26 of 46 BSRAM. Of the seeds 1 to 3 of the build before, seed 1 failed place and route.
 - The clock chip drives PB5 (TP) and PB6 of the LH5810 on this board. Bitstreams made before the CE-158 was added do not have this, and ROM delays that count TP never end in them.
 
+## CP/M
+
+A second design makes the board a CP/M computer: LH5801, 64 KB of RAM, the disks on the microSD card, the screen on HDMI, and the PC-1500 keyboard or a serial keyboard. It is not a PC-1500. See [doc/cpm.md](doc/cpm.md).
+
 ## Test
 
 ```sh
+tools/test_cpm.sh                         # CP/M: terminal and boot
 tools/test_bridge.sh                      # bridge testbenches
 .venv/bin/python host/test_host.py        # host side against a software FPGA
 tools/test.sh 1500                        # the board boots

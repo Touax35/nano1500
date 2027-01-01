@@ -1,0 +1,60 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tests of the CP/M machine of the nano board in GHDL:
+#   1. the terminal (sim/tb_terminal.vhd);
+#   2. CP/M on cpm_core (sim/tb_cpm.vhd): boot from the SD card model, commands on the serial line
+#      and on the PC-1500 keyboard, a write to the card. Then the card is checked with cpmtools.
+# STOP=TIME limits the simulation. Needs GHDL (GHDL=), cpmtools, ../cpu5801, ../pc1500,
+# ../cpm5801, ../as5801.
+set -eu
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$HERE/.." && pwd)
+GHDL=${GHDL:-$(command -v ghdl || echo "$HOME/ghdl/bin/ghdl")}
+B=$HERE/build/cpm/sim
+rm -rf "$B"; mkdir -p "$B/cpu5801" "$B/term"
+
+"$GHDL" -a --std=08 --workdir="$B/term" "$HERE/rtl/video/cpm/terminal.vhd" "$HERE/sim/tb_terminal.vhd"
+(cd "$B/term" && "$GHDL" --elab-run --std=08 --workdir="$B/term" -o tb_terminal tb_terminal 2>&1) > "$B/terminal.log" || true
+if ! grep -q "done" "$B/terminal.log" || grep -q "FAILED" "$B/terminal.log"; then cat "$B/terminal.log"; exit 1; fi
+echo "PASS: terminal"
+
+"$HERE/tools/cpm_files.sh" "$B"
+make -s -C "$ROOT/cpm5801" nano >/dev/null
+printf 'Hello from the card.\r\n\032' > "$B/hello.txt"
+cp "$ROOT/cpm5801/build/nano/a.img" "$B/a.img"
+cp "$ROOT/cpm5801/os/diskdefs" "$B/diskdefs"
+(cd "$B" && cpmcp -f cpm5801 a.img hello.txt 0:hello.txt)
+# the first 64 KB of A: as the card model wants them: "<block> <1024 hex digits>" (A: starts at block 0)
+python3 - "$B/a.img" "$B/card.hex" <<'EOF'
+import sys
+img = open(sys.argv[1], 'rb').read()
+with open(sys.argv[2], 'w') as f:
+    for n in range(128):
+        f.write('%d %s\n' % (n, img[n * 512:n * 512 + 512].hex().upper()))
+EOF
+ghdl_a() { "$GHDL" -a -O2 --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" "$@"; }
+for f in $(cat "$B/cpu5801.files"); do
+    "$GHDL" -a -O2 --std=08 -frelaxed --work=cpu5801 --workdir="$B/cpu5801" "$f"
+done
+# the machine without the bridge frames, the video and the top level
+ghdl_a $(grep -vE 'gowin|font|tmds|hdmi_out|text_|terminal|cpm_top|kvm_bridge|frame_|uart_|sync_fifo|kvm_pkg' "$B/rtl.files") \
+    "$ROOT/pc1500/devices/microsd1500/rtl/sd_pkg.vhd" "$ROOT/pc1500/devices/microsd1500/tb/sd_card_model.vhd" \
+    "$HERE/sim/tb_cpm.vhd"
+"$GHDL" -e -O2 --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" -o "$B/tb_cpm" tb_cpm 2>&1 | grep -v "ld: warning" || true
+(cd "$B" && ./tb_cpm --ieee-asserts=disable ${STOP:+--stop-time=$STOP} 2>&1) > "$B/run.log" || true
+grep -v "ld: warning" "$B/run.log" || true
+cat "$B/console.log"
+grep -q "PASS" "$B/run.log"
+if grep -qE "FAILED|MODEL:" "$B/run.log"; then exit 1; fi
+# the card after the run: the new file must be there
+python3 - "$B/dump.hex" "$B/a.img" "$B/after.img" <<'EOF'
+import sys
+img = bytearray(open(sys.argv[2], 'rb').read())
+for line in open(sys.argv[1]):
+    n, data = line.split()
+    img[int(n) * 512:int(n) * 512 + 512] = bytes.fromhex(data)
+open(sys.argv[3], 'wb').write(img)
+EOF
+(cd "$B" && cpmls -f cpm5801 after.img) | tee "$B/ls.txt"
+grep -qi "t.com" "$B/ls.txt"
+echo "PASS: CP/M on the nano machine"

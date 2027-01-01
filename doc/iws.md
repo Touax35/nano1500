@@ -18,7 +18,7 @@ PATH=$PWD/.venv/bin:$PATH make -C board iws         # board/nano_iws.fs
 ./nano.sh --bitstream $PWD/board/nano_iws.fs        # load it, start the daemon, open the window
 ```
 
-The picture is 1280 x 720 at 30 Hz, without sound. At 60 Hz the monitor of the test board lost its synchronization again and again. The text is 1280 x 550 pixels in the middle.
+The picture is 1280 x 720 at 30 Hz, without sound. At 60 Hz the monitor of the test board lost its synchronization again and again. At 30 Hz this is much rarer, but it still happens from time to time, also with another HDMI cable. The cause is not known. The text is 1280 x 550 pixels in the middle.
 
 ## What is in the build
 
