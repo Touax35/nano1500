@@ -95,18 +95,54 @@ Other CP/M machines did the same. The Kaypro computers of 1984 have a chip of th
 
 ## Disks
 
-The card has no file system for CP/M. The disks are fixed areas, as in `cpm5801/machine/doc/io.md`. The card must be an SDHC card. All data on it is lost.
+The card has a normal FAT32 volume. Each disk is a file in its root folder, as large as the disk:
+
+| Drive | File | Size in bytes | Format |
+|---|---|---|---|
+| A: | `a.img` | 256,256 | 8" floppy with the system on the first 3 tracks |
+| B: | `b.img` | 256,256 | 8" floppy |
+| C: | `c.img` | 8,388,608 | Hard disk |
+| D: | `d.img` | 256,256 | 8" floppy |
+
+The name can be in capital or small letters. `a.img` must be there. A drive whose file is not there, or has another size, gives `Bdos Err On B: Select`.
+
+### Prepare a card
+
+The card must be an SDHC card (4 to 32 GB) with an MBR partition table, as cards are sold. An SDXC card must be formatted with FAT32 instead of exFAT. To format a card on macOS, which erases it:
 
 ```sh
-make -C ../cpm5801 nano          # build/nano/card.img: system and utilities on A:
-diskutil list                    # macOS: find the card
-diskutil unmountDisk /dev/diskN
-sudo dd if=../cpm5801/build/nano/card.img of=/dev/rdiskN bs=1m
+diskutil list                    # find the card
+diskutil eraseDisk FAT32 CPM MBRFormat /dev/diskN
 ```
 
-Be careful with `diskN`: `dd` overwrites the disk that you name.
+Be careful with `diskN`: the command erases the disk that you name.
 
-To put your own images on the card, run `cpm5801/machine/tools/mknano.py`.
+```sh
+make -C ../cpm5801 nano          # build/nano/card: a.img with the system and the utilities, blank b.img, c.img, d.img
+cp ../cpm5801/build/nano/card/*.img /Volumes/CPM/
+diskutil eject /Volumes/CPM
+```
+
+`make nano` makes the four files again. To update the system and the utilities, copy only `a.img`. That replaces all the files of A:. The card can have other files too, for example those of the PC-1500 build.
+
+### Exchange files with macOS
+
+Put the card in the computer. cpmtools reads and writes the image files on the card. Run it in a directory with the file `cpm5801/os/diskdefs`:
+
+```sh
+cd ../cpm5801/os
+cpmls -f cpm5801 /Volumes/CPM/b.img
+cpmcp -f cpm5801 /Volumes/CPM/b.img 0:notes.txt ~/notes.txt
+cpmcp -f cpm5801 /Volumes/CPM/b.img ~/notes.txt 0:notes.txt
+```
+
+For `c.img`, use `-T raw -f cpm5801-hd`. Eject the card before you take it out. The emulator takes the same files (`--drive B=b.img`).
+
+### How it works
+
+The boot ROM finds the partition and the files, and has the code that reads and writes a block of a file (`cpm5801/os/fatdisk.inc`). The BIOS calls this code. It writes only inside the image files. It never changes the FAT or the folder, so CP/M cannot damage the other files. The date of an image file does not change either.
+
+A file can be in several pieces on the card, but then C: is slower, because the code must follow the FAT. Files that you copy to a card with enough free space are normally in one piece.
 
 ## Build and run
 
@@ -127,15 +163,19 @@ tools/test_cpm.sh                   # main build
 VIDEO=terminal tools/test_cpm.sh    # terminal build
 ```
 
-It runs the terminal testbench, then boots CP/M in GHDL from a model of the card, types commands on both keyboards, writes a file and checks the card with cpmtools. For the main build it also takes one frame of the picture and reads the text from the pixels (`tools/cpm_screen.py`).
+It runs the terminal testbench, then boots CP/M in GHDL from a model of a FAT32 card, types commands on both keyboards, writes a file and checks `a.img` with cpmtools. No sector outside `a.img` may change. For the main build it also takes one frame of the picture and reads the text from the pixels (`tools/cpm_screen.py`).
 
-`make test` in `cpm5801` has a test of the screen driver (`nanovid`).
+`make test` in `cpm5801` has a test of the screen driver (`nanovid`). `make test-nano` copies files between the drives on several FAT32 cards in the emulator.
 
-On the Tang Nano 20K, the main build with seed 1 was checked on 1 January 2027. It starts from the microSD card, reads A:, B: and C:, and writes, compares and deletes files on B:. The picture had no dropout in one minute of typing and 78 seconds of scrolling text. Writes to C: and D: were not tested on the board.
+The disks as FAT32 files were not tried on the board yet.
+
+On the Tang Nano 20K, the main build with seed 1 was checked on 1 January 2027, with the older disks in fixed areas of the card. It starts from the microSD card, reads A:, B: and C:, and writes, compares and deletes files on B:. The picture had no dropout in one minute of typing and 78 seconds of scrolling text. Writes to C: and D: were not tested on the board.
 
 ## Limits
 
 - `LST:` and `PUN:` output is lost. `RDR:` gives 1AH.
 - A change of the card needs a reset.
+- Cards with a GUID partition table, exFAT cards and SDSC cards (2 GB or less) do not work.
+- The boot ROM and `a.img` must come from the same version of `cpm5801`.
 - The keyboard driver has no debounce. The key bits of the bridge do not bounce. A real keyboard matrix needs one.
 - `cpu5801` is not cycle accurate, so the speed of this machine is not the speed of a real LH5801.

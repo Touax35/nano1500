@@ -97,7 +97,7 @@ begin
 
     sd_miso <= 'H';
     card : entity work.sd_card_model
-        generic map (SECTORS => 256, IMAGE => IMAGE, DUMP => DUMP)
+        generic map (SECTORS => 2048, IMAGE => IMAGE, DUMP => DUMP)
         port map (cs_n => sd_cs_n, sclk => sd_clk, mosi => sd_mosi, miso => sd_miso, dump_req => dump_req);
 
     console : process (clk)

@@ -13,3 +13,4 @@ First release.
 - Debug block: bus trace and checksum log, compared with the simulation.
 - The UART bridge and its host tools moved here from the repository `kvm1500`. The Verilog version of the bridge did not move.
 - New testbench of the top level (`sim/tb_nano_top.vhd`) and script of the bridge testbenches (`tools/test_bridge.sh`).
+- CP/M: the disks are files (`a.img` to `d.img`) on a FAT32 card, not fixed areas of the card. An old card does not start with the new boot ROM.

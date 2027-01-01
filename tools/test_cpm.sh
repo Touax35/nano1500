@@ -31,14 +31,10 @@ printf 'Hello from the card.\r\n\032' > "$B/hello.txt"
 cp "$ROOT/cpm5801/build/nano/a.img" "$B/a.img"
 cp "$ROOT/cpm5801/os/diskdefs" "$B/diskdefs"
 (cd "$B" && cpmcp -f cpm5801 a.img hello.txt 0:hello.txt)
-# the first 64 KB of A: as the card model wants them: "<block> <1024 hex digits>" (A: starts at block 0)
-python3 - "$B/a.img" "$B/card.hex" <<'EOF'
-import sys
-img = open(sys.argv[1], 'rb').read()
-with open(sys.argv[2], 'w') as f:
-    for n in range(128):
-        f.write('%d %s\n' % (n, img[n * 512:n * 512 + 512].hex().upper()))
-EOF
+# a FAT32 card with a.img and a blank b.img, in pieces of 2 clusters: the sectors that are not zero
+python3 "$ROOT/cpm5801/tools/blankimg.py" 256256 "$B/b.img"
+python3 "$ROOT/cpm5801/machine/tools/fatcard.py" "$B/card.hex" --hex --frag 2 --list "$B/card.txt" \
+    "$B/a.img" "$B/b.img"
 ghdl_a() { "$GHDL" -a -O2 --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" "$@"; }
 for f in $(cat "$B/cpu5801.files"); do
     "$GHDL" -a -O2 --std=08 -frelaxed --work=cpu5801 --workdir="$B/cpu5801" "$f"
@@ -53,14 +49,22 @@ grep -v "ld: warning" "$B/run.log" || true
 cat "$B/console.log"
 grep -q "PASS" "$B/run.log"
 if grep -qE "FAILED|MODEL:" "$B/run.log"; then exit 1; fi
-# the card after the run: the new file must be there
-python3 - "$B/dump.hex" "$B/a.img" "$B/after.img" <<'EOF'
+# the card after the run: the new file must be in a.img, and nothing else may be different
+python3 - "$B/dump.hex" "$B/card.hex" "$B/card.txt" "$B/after.img" <<'EOF'
 import sys
-img = bytearray(open(sys.argv[2], 'rb').read())
-for line in open(sys.argv[1]):
-    n, data = line.split()
-    img[int(n) * 512:int(n) * 512 + 512] = bytes.fromhex(data)
-open(sys.argv[3], 'wb').write(img)
+def sectors(path):
+    return {int(n): bytes.fromhex(d) for n, d in (ln.split() for ln in open(path))}
+after, before = sectors(sys.argv[1]), sectors(sys.argv[2])
+image = []
+for name, first, count in (ln.split() for ln in open(sys.argv[3])):
+    if name == 'a.img':
+        image += range(int(first), int(first) + int(count))
+zero = bytes(512)
+changed = {n for n in after.keys() | before.keys() if after.get(n, zero) != before.get(n, zero)}
+print('sectors written:', len(changed))
+if not changed or changed - set(image):
+    sys.exit('FAILED: sectors outside a.img: %s' % sorted(changed - set(image)))
+open(sys.argv[4], 'wb').write(b''.join(after.get(n, zero) for n in image)[:256256])
 EOF
 (cd "$B" && cpmls -f cpm5801 after.img) | tee "$B/ls.txt"
 grep -qi "t.com" "$B/ls.txt"
