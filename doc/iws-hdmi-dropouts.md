@@ -1,6 +1,6 @@
 # IWS build: the HDMI picture drops out
 
-State on 31 December 2026, evening. The problem is open. The cause is not known, but the fault now repeats in one minute, and there is a build that does not show it.
+State on 1 January 2027. The cause is not known. The smaller build of 1 January 2027 shows no dropout in the standard test, with three different layouts. The fault repeats in one minute with the earlier build.
 
 This report is for the person who continues the investigation. It gives the symptom, the tests done, the items that are not the cause or are unlikely, the items that are still open, and the next tests. The aim is to find the cause, not to work around it.
 
@@ -9,7 +9,8 @@ This report is for the person who continues the investigation. It gives the symp
 - The monitor loses the sync while letters are typed. The user saw no dropout while the board was idle or while only `SHIFT` was pressed.
 - The length of the line is not the condition. Dropouts also come before character 27.
 - With the same scripted typing, the 37.125 MHz build has 8 to 10 dropouts in a minute. A diagnostic build from almost the same sources has none, with three different layouts.
-- Two differences between these builds can explain the result: the diagnostic build has less logic, and its registers are farther from the HDMI serializers. The tests so far do not separate the two.
+- The smaller build (`nano` 778aa3a, `pc1500` 8e01405) also has none, with three different layouts. Its pixel clock is 37.8 MHz, so this clock alone does not cause the dropouts.
+- Two differences between the earlier build and the diagnostic build can explain the result: the diagnostic build has less logic, and its registers are farther from the HDMI serializers. The smaller build has both differences too, so the tests so far do not separate the two.
 
 ## The symptom
 
@@ -36,7 +37,7 @@ Not yet recorded:
 
 ## Builds that were tried
 
-"Earlier build" in this report is the 30 Hz build with the committed sources, `build/iws_fix/nano_iws_prev.fs`. A new build of the committed sources with seed 5 gives the same file, byte for byte. So the netlist and the layout in `build/iws_head/` are those of the earlier build.
+"Earlier build" in this report is the 30 Hz build `build/iws_fix/nano_iws_prev.fs`. In this report, "committed sources" means the sources of 31 December 2026, `nano` 3851b09. A new build of the committed sources with seed 5 gives the same file, byte for byte. So the netlist and the layout in `build/iws_head/` are those of the earlier build.
 
 | Build | Pixel clock | PLL | Result |
 |---|---|---|---|
@@ -44,8 +45,9 @@ Not yet recorded:
 | Earlier build, 30 Hz (committed) | 37.125 MHz | 27 MHz x 55 / 8, compare rate 3.375 MHz | Much better than 60 Hz. Dropouts remain, 8 to 10 in a minute of typing |
 | Third build, 30 Hz, new PLL setting and fault LED | 37.8 MHz, 1680 pixels a line | 27 MHz x 7, compare rate 27 MHz | The user saw many more dropouts |
 | Diagnostic build, 30 Hz | 37.125 MHz | Same as the earlier build | No dropout in the typing test, with seeds 2, 5 and 6 |
+| Smaller build, 30 Hz, of 1 January 2027 | 37.8 MHz, 1680 pixels a line | Same as the third build | No dropout in the typing test, with seeds 4, 5 and 6 |
 
-The third build keeps the line rate (22.5 kHz) and the frame rate (30 Hz). Its pixel clock is 1.8% above 37.125 MHz. HDMI usually allows 0.5%. This can be the reason why it was worse. The comparison was short and rests on the observation of the user only.
+The third build keeps the line rate (22.5 kHz) and the frame rate (30 Hz). Its pixel clock is 1.8% above 37.125 MHz. HDMI usually allows 0.5%. This was a possible reason why it was worse, but the smaller build has the same clock and no dropouts. The comparison was short and rests on the observation of the user only.
 
 The builds that were loaded pass place and route with no hold error. Seed 4 of the diagnostic build fails with a hold error and was not loaded.
 
@@ -77,21 +79,26 @@ The fixed picture was not tested on the monitor, because this build has no dropo
 | Standard test | Diagnostic, seed 2 | 0, LED 5 off |
 | Standard test | Diagnostic, seed 6 | 0, LED 5 off |
 | Standard test, after a second full power-off | Earlier | 10 |
+| Standard test, 1 January 2027 | Smaller, seed 5 | 0 |
+| Standard test, 1 January 2027 | Smaller, seed 4 | 0 |
+| Standard test, 1 January 2027 | Smaller, seed 6 | 0 |
 
-The standard test types 240 letters in lines of 40, in about one minute. The tests with the two builds were done in turn, so a slow change of the board, the cable or the monitor does not explain the result. Every letter reached the PC-1500 in all tests.
+The standard test types 240 letters in lines of 40, in about one minute. The tests with the earlier and the diagnostic build were done in turn, so a slow change of the board, the cable or the monitor does not explain the result. Every letter reached the PC-1500 in all tests.
+
+The smaller build was tested on another day, one minute for each seed, and the earlier build was not tested again in that session. A rare dropout can still be missed in one minute.
 
 ## Differences between the builds
 
-| Item | Earlier | Third | Diagnostic |
-|---|---|---|---|
-| Dropouts while typing | Yes | Yes | No |
-| LUT | 12330 | 12556 | 9917 |
-| MUX2 | 5247 | 5174 | 2336 |
-| ALU | 2144 | 2144 | 2243 |
-| Flip-flops | 3797 | 3799 | 3850 |
-| Smallest distance from a register to its serializer, for the three color channels | 1, 1, 1 tiles | 1, 1, 2 tiles | 5, 4, 5 (seed 5), 5, 3, 3 (seed 2), 4, 3, 4 (seed 6) |
+| Item | Earlier | Third | Diagnostic | Smaller |
+|---|---|---|---|---|
+| Dropouts while typing | Yes | Yes | No | No |
+| LUT | 12330 | 12556 | 9917 | 6025 |
+| MUX2 | 5247 | 5174 | 2336 | 1718 |
+| ALU | 2144 | 2144 | 2243 | 2058 |
+| Flip-flops | 3797 | 3799 | 3850 | 2405 |
+| Smallest distance from a register to its serializer, for the three color channels | 1, 1, 1 tiles | 1, 1, 2 tiles | 5, 4, 5 (seed 5), 5, 3, 3 (seed 2), 4, 3, 4 (seed 6) | 9, 5, 4 (seed 5), 3, 3, 5 (seed 4), 7, 4, 4 (seed 6) |
 
-The PLL, the clock divider and the serializers are at the same places in all of them, so their position does not explain the difference. The lower number of LUTs comes mostly from the way Yosys mapped the CPU and I/O logic. It does not come from a missing function.
+The PLL, the clock divider and the serializers are at the same places in the first three, so their position does not explain the difference. The smaller build has the display RAM of the LCD in LUT RAM, the bridge buffers in block RAM and no `nano_dbg` (see `peripheral-sizes.md`). In the diagnostic build, the lower number of LUTs comes mostly from the way Yosys mapped the CPU and I/O logic. It does not come from a missing function.
 
 ## Items that are not the cause, or unlikely
 
@@ -135,7 +142,7 @@ The HDMI pins of this board (33 to 40) take `TLVDS_OBUF` outputs, not real TMDS 
 
 The registers of the color encoders feed the serializers (`OSER10`). If a register is too near, its new value can arrive before the serializer has taken the old one. This is a hold violation. nextpnr does not check these paths, so it gives no error.
 
-In the two builds with dropouts, the nearest registers are 1 tile away. In the diagnostic build, they are 3 to 5 tiles away. A path at its limit can work while the board is idle and fail when the activity of the CPU changes the supply a little. The distance in tiles is only a guide, because the real delay depends on the route.
+In the two builds with dropouts, the nearest registers are 1 tile away. In the diagnostic build, they are 3 to 5 tiles away, and in the smaller build 3 to 9. A path at its limit can work while the board is idle and fail when the activity of the CPU changes the supply a little. The distance in tiles is only a guide, because the real delay depends on the route.
 
 ### 3. The monitor
 
@@ -143,7 +150,7 @@ The monitor is not the only cause, because it shows the diagnostic build with no
 
 ### 4. PLL jitter
 
-The committed build compares the clocks at 3.375 MHz, close to the 3 MHz minimum. The loop current that apycula sets for it is low. This can give jitter without a loss of lock. The diagnostic build has the same PLL setting and no dropouts, so the setting alone is not enough to cause the fault. The third build compares at 27 MHz, but its pixel clock is off the standard value, so it did not test this item alone. A test with a high compare rate and an exact 37.125 MHz clock is not possible from 27 MHz with one PLL.
+The committed build compares the clocks at 3.375 MHz, close to the 3 MHz minimum. The loop current that apycula sets for it is low. This can give jitter without a loss of lock. The diagnostic build has the same PLL setting and no dropouts, so the setting alone is not enough to cause the fault. The third build and the smaller build compare at 27 MHz. The third build has dropouts and the smaller build has none, so this setting does not decide the result either. A test with a high compare rate and an exact 37.125 MHz clock is not possible from 27 MHz with one PLL.
 
 ### 5. The card blanks its own picture
 
@@ -157,7 +164,7 @@ Later, the serial link stopped two times just after a bitstream was loaded while
 
 ## Next tests
 
-Each test changes one suspect. The two builds do not exist yet. Use the standard test and compare with the earlier build in the same session.
+The smaller build avoids the fault but does not show its cause. Each test below changes one suspect. The two builds do not exist yet. Use the standard test and compare with the earlier build in the same session.
 
 1. Earlier netlist, not changed, with the registers of the encoders placed 5 tiles or more from the serializers.
 2. Diagnostic build with an added switching load that S2 turns on and off. Keep the distance to the serializers at 3 tiles or more.
@@ -173,6 +180,8 @@ If build 2 has no dropout, the load can also be too small or of the wrong type. 
 
 These tests can add information later:
 
+- Place the encoder registers of the smaller build 1 tile from the serializers. Dropouts then point to the short paths.
+- Run the typing test for 5 minutes on the smaller build, to find a rare dropout.
 - Record the message of the monitor and the length of a dropout.
 - Connect a TV or a second screen and repeat the standard test with the earlier build.
 - Load `build/iws_pat/iws_pat_30hz.fs`, which shows a fixed picture at 37.125 MHz with no computer. No long run of it is recorded.
@@ -213,18 +222,18 @@ The `ON` key (F12 in the window) stops a program.
 
 | Item | State |
 |---|---|
-| Board | Runs the earlier build, `build/iws_fix/nano_iws_prev.fs` (37.125 MHz). It is in SRAM, so a power-off removes it. LED 0 shows the link to the host. LED 5 blinks as heartbeat |
+| Board | Runs the smaller build, `build/small_iws/nano_iws_s6.fs` (37.8 MHz). It is in SRAM, so a power-off removes it. LED 0 shows the link to the host. LED 5 is the fault LED |
+| `build/small_iws/` | The smaller build: netlist, and bitstream and layout of seeds 4, 5 and 6 |
 | `board/nano_iws.fs` | The third build (37.8 MHz, fault LED). It is not the build on the board |
-| `tools/hdmi_typing.py` | The scripted typing test. Not committed |
+| `tools/hdmi_typing.py` | The scripted typing test |
 | `build/iws_diag/` | Diagnostic build: sources in `ws/`, `diag2.fs`, `diag5.fs`, `diag6.fs`, `pnr.sh SEED`. `typing_logs/` has the logs of the typing tests and `place.py`, which prints the distances to the serializers. The logs do not have the dropouts, because the user reported them in the chat |
 | `build/iws_head/` | New build of the committed sources, with the netlist and the layout of the earlier build |
-| `rtl/video/iws/iws_hdmi.vhd` | Has the 37.8 MHz change and the new port `vid_rst`. Not committed |
-| `rtl/nano_iws_top.vhd` | Has the fault LED on LED 5. Not committed |
-| `doc/iws.md` | One sentence about the dropouts changed. Not committed |
+| `rtl/video/iws/iws_hdmi.vhd` | Has the 37.8 MHz change and the port `vid_rst` |
+| `rtl/nano_iws_top.vhd` | Has the fault LED on LED 5 |
 
-To go back to the committed PLL setting and keep the fault LED, set `IDIV_SEL => 7`, `FBDIV_SEL => 54`, `ODIV_SEL => 4` in `iws_hdmi.vhd`, remove `IWS_H_BACK => 250` in `nano_iws_top.vhd` (it was `H_BACK` in `iws_hdmi.vhd` before the CRT controller became `MC6845.vhd`), and correct the header comment.
+To go back to the PLL setting of the earlier build and keep the fault LED, set `IDIV_SEL => 7`, `FBDIV_SEL => 54`, `ODIV_SEL => 4` in `iws_hdmi.vhd`, remove `IWS_H_BACK => 250` in `nano_iws_top.vhd` (it was `H_BACK` in `iws_hdmi.vhd` before the CRT controller became `MC6845.vhd`), and correct the header comment.
 
-The files under `build/` are not in git, and a clean can remove them. You can build the 37.125 MHz bitstream again. Restore `rtl/video/iws/iws_hdmi.vhd` and `rtl/nano_iws_top.vhd` to the committed version first, because the build takes the files of the working tree:
+The files under `build/` are not in git, and a clean can remove them. You can build the 37.125 MHz bitstream again. First check out `nano` 3851b09 and `pc1500` ba74283 in a separate copy of the workspace, because the build takes the files of the working tree:
 
 ```sh
 IWS=1 tools/synth.sh
