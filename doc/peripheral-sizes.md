@@ -116,6 +116,8 @@ It is one module: 825 LUT4 and 284 flip-flops. The log of checksums takes 4 bloc
 
 The sum of the block RAM of the parts is the same as in each full build. After placement, the `IWS=1` build uses 8,811 LUT4 (42%), because nextpnr adds some for the carry chains. It was 18,116 (87%) before the changes.
 
+These numbers are without `sd_image_port` in the microSD interface. With it, the default build uses 15,124 LUT4 after placement (72%) and the same 44 block RAMs.
+
 ## What can go together
 
 - All the peripherals except the extended RAM need 57 block RAMs with the computer. The FPGA has 46, so they do not fit in one bitstream.

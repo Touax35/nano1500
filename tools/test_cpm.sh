@@ -6,6 +6,8 @@
 #      and on the PC-1500 keyboard, a write to the card. Then the card is checked with cpmtools.
 #   3. the screen: the text that the console got must be in the picture (tools/cpm_screen.py).
 # CARD=fat32 (default): a FAT32 card with a.img. CARD=raw: an old card, without a file system.
+# CARD=DIR: the card after tools/test_microsd.py in DIR (its BUILD), with the same a.img. So CP/M runs from a card that
+# the PC-1500 wrote to. Give it an a.img of cpm5801 with hello.txt (the a.img of a CARD=fat32 run).
 # VIDEO=terminal tests the machine without the IWS Video Interface (cpm_top with IWS => false).
 # BUILD= sets the directory (default build/cpm). STOP=TIME limits the simulation. Needs GHDL (GHDL=), cpmtools, ../cpu5801, ../pc1500,
 # ../cpm5801, ../as5801.
@@ -47,7 +49,9 @@ with open(sys.argv[2], 'w') as f:
         f.write('%d %s\n' % (n, img[n * 512:n * 512 + 512].hex().upper()))
 EOF
         ;;
-    *) echo "CARD is fat32 or raw" >&2; exit 2 ;;
+    */*)
+        cp "$CARD/a.img" "$B/a.img"; cp "$CARD/card.lst" "$B/card.lst"; cp "$CARD/after.hex" "$B/card.hex" ;;
+    *) echo "CARD is fat32, raw or a directory" >&2; exit 2 ;;
 esac
 ghdl_a() { "$GHDL" -a -O2 --std=08 -frelaxed --workdir="$B" -P"$B/cpu5801" "$@"; }
 for f in $(cat "$B/cpu5801.files"); do

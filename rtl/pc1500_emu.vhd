@@ -35,6 +35,7 @@ entity pc1500_emu is
         PLTLOG      : boolean  := false;       -- simulation: print the plotter as "PLT: us x y home pen color" on each change
         CE150_ON    : boolean  := true;        -- the printer and cassette interface
         MICROSD_ON  : boolean  := true;        -- the microSD interface
+        IMAGES      : boolean  := true;        -- with sd_image_port, the same hardware as the CP/M machine. The ROM bypasses it (PC4)
         IWS_H_BACK  : positive := 220;         -- HDMI timing of the IWS card, see MC6845
         IWS_BLINK   : natural range 0 to 3 := 3;
         IWS_ON      : boolean  := false        -- the IWS video interface (not with CE-158 or microSD)
@@ -245,6 +246,7 @@ begin
     -- The microSD interface on the connector.
     g_microsd : if HAS_MICROSD generate
         card : entity work.microsd1500
+            generic map (IMAGES => IMAGES)
             port map (
                 clk => clk, RESET => por, PHI_OS => mod_pos,
                 AD => mod_ad, DI => mod_do, DO => dsd, DOE => oesd,

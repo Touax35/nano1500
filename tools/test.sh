@@ -28,9 +28,9 @@ ghdl_a $R/SC613128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
     $R/CDP1854A.vhd $R/HD14569B.vhd $R/../sim/SC613128A07_pkg.vhd $R/SC613128A07.vhd \
     $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd $ROOT/pc1500/devices/ce155/rtl/CE155_core.vhd \
     $ROOT/pc1500/devices/ce150/rtl/CE150_rom_pkg.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_rom.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_plotter.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_link.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_cmt.vhd $ROOT/pc1500/devices/ce150/rtl/CE150.vhd \
-    $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom_pkg.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_spi_port.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500.vhd \
+    $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom_pkg.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_spi_port.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_image_port.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500.vhd \
     $R/MC6845.vhd $ROOT/pc1500/devices/iws/rtl/iws_rom_pkg.vhd $ROOT/pc1500/devices/iws/rtl/iws_video.vhd \
-    $K/kvm_pkg.vhd $K/uart_rx.vhd $K/uart_tx.vhd $K/sync_fifo.vhd $K/frame_rx.vhd $K/frame_tx.vhd $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
+    $K/kvm_pkg.vhd $K/uart_rx.vhd $K/uart_tx.vhd $K/sync_fifo.vhd $K/frame_rx.vhd $K/frame_tx.vhd $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_pkg.vhd $ROOT/pc1500/devices/microsd1500/tb/sd_card_model.vhd $HERE/sim/tb_pc1500_emu.vhd
 # TOP=1: the top level over its UART (sim/tb_nano_top.vhd) instead of the ROM run
 if [ "${TOP:-0}" = 1 ]; then
     ghdl_a $HERE/rtl/nano_sys.vhd $HERE/rtl/nano_top.vhd $HERE/sim/bridge/uart_host_pkg.vhd $HERE/sim/tb_nano_top.vhd
@@ -62,6 +62,8 @@ case "${FEED:-}" in *,*) WL="$WL -gFEED_MS=${FEED%,*} -gFEED_LEN=${FEED#*,}";; ?
 [ "${CE155:-1}" = 0 ] && WL="$WL -gCE155=false"   # CE155=0: without the CE-155
 [ "${CE150:-1}" = 0 ] && WL="$WL -gCE150=false"   # CE150=0: without the CE-150
 [ "${MICROSD:-1}" = 0 ] && WL="$WL -gMICROSD=false"   # MICROSD=0: without the microSD interface
+# CARD=FILE: a microSD card (sectors as text, from fatcard.py --hex). CARD_DUMP=FILE: the card after the run
+[ -n "${CARD:-}" ] && WL="$WL -gCARD=$CARD -gCARD_DUMP=${CARD_DUMP:-}"
 XI=; [ -n "${XRAM_INIT:-}" ] && XI="-gXRAM_INIT=$XRAM_INIT"   # preload file of the extended RAM, absolute path
 # CLK_HZ: clock of the simulation. Default 27000000, as the board. A lower one is faster (10400000: 8 clocks per pOS)
 WL="$WL -gCLK_HZ=${CLK_HZ:-27000000}"

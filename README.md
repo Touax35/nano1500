@@ -35,6 +35,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `tools/test_tape.py` | Test of `ce150tape.py`: wav round trip, packets, play feed |
 | `nano.sh` | The launcher: loads the bitstream, starts `kvm1500d.py`, opens the window. |
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
+| `tools/test_microsd.py` | `DSAVE`, `NEW`, `DLOAD` and `RUN` with a FAT32 card in GHDL. Then it checks the card. About 20 minutes. |
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |
 | `tools/hw_ce158.py` | The same sessions on the board, through the serial port of the host. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
@@ -184,7 +185,9 @@ The FPGA holds the CE-155: 8 KB of RAM at 3800H-3FFFH and 4800H-5FFFH, in 4 bloc
 
 The FPGA holds the microSD interface of `pc1500/devices/microsd1500`: a ROM at 8000H-9FFFH (ME0, PV low), and an LH5810 and 2 KB of RAM at 9000H-9FFFH (ME1). The card goes in the slot of the board (pins 81 to 85). It needs a FAT32 volume. The BASIC commands are in `pc1500/devices/microsd1500/doc/SPECIFICATION.md`. It is in every build except with `XRAM=1`. `MICROSD=0 tools/synth.sh` and `MICROSD=0 tools/test.sh` leave it out.
 
-It takes 9 block RAMs. With it, the default build places and routes with 62% of the LUT4 and 44 of 46 BSRAM, and meets the 27 MHz clock (seed 5). Nobody has tried it with a card on a board yet.
+The hardware is the same as in the CP/M computer: `microsd1500` with `sd_image_port`. The same FAT32 card works in both. CP/M uses `a.img` to `d.img` through the state machine. The BASIC ROM sets PC4, which turns the state machine off, and keeps each program as a normal file in the root folder, next to the disk images. `tools/test_microsd.py` saves and loads a program on the whole board.
+
+It takes 9 block RAMs. With it, the default build places and routes with 72% of the LUT4 and 44 of 46 BSRAM, and meets the 27 MHz clock (seeds 1, 2 and 5). The generic `IMAGES => false` of `pc1500_emu` leaves `sd_image_port` out (62%). Nobody has tried it with a card on a board yet.
 
 ## IWS Video Interface
 

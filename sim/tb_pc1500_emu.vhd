@@ -38,7 +38,9 @@ entity tb_pc1500_emu is
         WR_HI   : natural  := 16#77FF#;
         CE155   : boolean  := true;    -- the CE-155 on the board (without XRAM)
         CE150   : boolean  := true;    -- the CE-150 on the board (without XRAM)
-        MICROSD : boolean  := true;    -- the microSD interface (without XRAM), no card in it
+        MICROSD : boolean  := true;    -- the microSD interface (without XRAM)
+        CARD    : string   := "";      -- sectors of the microSD card (pc1500/devices/microsd1500/tb/fatcard.py --hex). "": no card
+        CARD_DUMP : string := "";      -- the card after the run, in the same form
         IWS     : boolean  := false;   -- the IWS video interface: each picture also prints its screen as "IWS:" lines
         XRAM    : boolean  := false    -- true: pc1500_xram_emu (extended RAM of Sail XRAM=1)
     );
@@ -59,6 +61,8 @@ architecture sim of tb_pc1500_emu is
     signal c1rv, c1rr, c1tv, c1tr, c2rv, c2rr, c2tv, c2tr : std_logic := '0';
     signal c1rd, c1td, c2rd, c2td : std_logic_vector(7 downto 0) := (others => '0');
     signal done : boolean := false;
+    signal sd_clk, sd_cs_n, sd_mosi, sd_miso, sd_miso_01 : std_logic;
+    signal dump_card : std_logic := '0';
     signal ser_go : boolean := false;
     signal dpos, drw : std_logic;
     signal dad : std_logic_vector(15 downto 0);
@@ -85,8 +89,16 @@ begin
                   c2_rx_data => c2rd, c2_rx_valid => c2rv, c2_rx_ready => c2rr,
                   c2_tx_data => c2td, c2_tx_valid => c2tv, c2_tx_ready => c2tr,
                   dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo, dbg_fl => dfl,
+                  sd_clk => sd_clk, sd_cs_n => sd_cs_n, sd_mosi => sd_mosi, sd_miso => sd_miso_01,
                   iws_vclk => clk, iws_cell => vcell, iws_text => vtext, iws_color => vcolor,
                   iws_mode => imode, iws_r1 => ir1, iws_r10 => ir10, iws_cur_a => icursor);
+    sd_miso    <= 'H';
+    sd_miso_01 <= to_x01(sd_miso);
+    g_card : if CARD /= "" generate
+        u_card : entity work.sd_card_model
+            generic map (SECTORS => 1024, IMAGE => CARD, DUMP => CARD_DUMP)
+            port map (cs_n => sd_cs_n, sclk => sd_clk, mosi => sd_mosi, miso => sd_miso, dump_req => dump_card);
+    end generate g_card;
     end generate g_std;
     g_xram : if XRAM generate
     dut_x : entity work.pc1500_xram_emu
@@ -333,6 +345,8 @@ begin
             end if;
             dump;
         end loop;
+        dump_card <= '1';
+        wait for 1 us;
         report "PASS";
         done <= true;
         wait;
