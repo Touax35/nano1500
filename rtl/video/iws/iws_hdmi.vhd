@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- iws_hdmi: the picture of the IWS Video Interface on the HDMI connector,
--- 1280 x 720 at 30 Hz (pixel clock 37.8 MHz). iws_display and ../common/hdmi_out.
+-- 1280 x 720 at 30 Hz (pixel clock 37.8 MHz). iws_display and ../common/hdmi_out. The CRT
+-- controller of the card makes the sync, on the pixel clock of this unit.
 -- The PLL multiplies the 27 MHz clock by 7 and does not divide it first. Its phase
 -- comparator then runs at 27 MHz. The exact 37.125 MHz of the standard mode needs a
 -- division by 8 (3.375 MHz, close to the 3 MHz minimum). With 1680 dots a line, not
--- 1650, the line rate stays 22.5 kHz and the frame rate 30 Hz.
+-- 1650, the line rate stays 22.5 kHz and the frame rate 30 Hz. nano_iws_top sets these
+-- 1680 dots (IWS_H_BACK): change the two together.
 -- At 60 Hz (serial clock 371.25 MHz) the monitor of the test board lost its
 -- synchronization again and again.
 library ieee;
@@ -14,7 +16,7 @@ entity iws_hdmi is
     port (
         clk_27m    : in  std_logic;
         reset      : in  std_logic;                     -- asynchronous, active at 1
-        -- memories and registers of iws_video, on pix_clk
+        -- memories, mode register and CRT controller of iws_video
         pix_clk    : out std_logic;
         v_cell     : out std_logic_vector(10 downto 0);
         v_text     : in  std_logic_vector(7 downto 0);
@@ -25,13 +27,15 @@ entity iws_hdmi is
         v_user_a   : out std_logic_vector(11 downto 0);
         v_user_d   : in  std_logic_vector(7 downto 0);
         mode       : in  std_logic_vector(2 downto 0);
-        crtc_r1    : in  std_logic_vector(7 downto 0);
-        crtc_r6    : in  std_logic_vector(6 downto 0);
-        crtc_r9    : in  std_logic_vector(4 downto 0);
-        crtc_r10   : in  std_logic_vector(6 downto 0);
-        crtc_r11   : in  std_logic_vector(4 downto 0);
-        crtc_start  : in std_logic_vector(13 downto 0);
-        crtc_cursor : in std_logic_vector(13 downto 0);
+        v_ma       : in  std_logic_vector(13 downto 0);
+        v_ra       : in  std_logic_vector(4 downto 0);
+        v_dot      : in  std_logic_vector(2 downto 0);
+        v_de       : in  std_logic;
+        v_cursor   : in  std_logic;
+        v_hs       : in  std_logic;
+        v_vs       : in  std_logic;
+        v_hde      : in  std_logic;
+        v_frame    : in  std_logic;
         vid_rst    : out std_logic;                     -- the video side is in reset
         -- HDMI connector
         tmds_clk_p : out std_logic;
@@ -50,15 +54,12 @@ begin
     vid_rst <= prst;
 
     display : entity work.iws_display
-        generic map (H_BACK => 250,         -- 1680 dots a line
-                     BLINK_BIT => 2)        -- the same blink times as at 60 Hz
         port map (
-            clk => pclk, rst => prst,
+            clk => pclk,
             v_cell => v_cell, v_text => v_text, v_color => v_color, v_graph => v_graph,
             v_font_a => v_font_a, v_font_d => v_font_d, v_user_a => v_user_a, v_user_d => v_user_d,
-            mode => mode, crtc_r1 => crtc_r1, crtc_r6 => crtc_r6, crtc_r9 => crtc_r9,
-            crtc_r10 => crtc_r10, crtc_r11 => crtc_r11, crtc_start => crtc_start,
-            crtc_cursor => crtc_cursor, frame_tick => open,
+            mode => mode, v_ma => v_ma, v_ra => v_ra, v_dot => v_dot, v_de => v_de, v_cursor => v_cursor,
+            v_hs => v_hs, v_vs => v_vs, v_hde => v_hde, v_frame => v_frame,
             rgb => rgb, hs => hs, vs => vs, de => de);
 
     tx : entity work.hdmi_out

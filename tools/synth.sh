@@ -34,7 +34,7 @@ done
     $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom_pkg.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_spi_port.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500.vhd \
     $K/kvm_pkg.vhd $K/uart_rx.vhd $K/uart_tx.vhd $K/sync_fifo.vhd $K/frame_rx.vhd $K/frame_tx.vhd \
     $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd \
-    $ROOT/pc1500/devices/iws/rtl/iws_rom_pkg.vhd $ROOT/pc1500/devices/iws/rtl/iws_video.vhd \
+    $R/MC6845.vhd $ROOT/pc1500/devices/iws/rtl/iws_rom_pkg.vhd $ROOT/pc1500/devices/iws/rtl/iws_video.vhd \
     $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/rtl/nano_sys.vhd $HERE/rtl/nano_top.vhd
 XG=; [ "${XRAM:-0}" = 1 ] && XG="-gXRAM=true ${XRAM_INIT:+-gXRAM_INIT=$XRAM_INIT}"   # XRAM=1: extended RAM of Sail XRAM=1
 [ "${CE158:-1}" = 0 ] && XG="$XG -gCE158=false"

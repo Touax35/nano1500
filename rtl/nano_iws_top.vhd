@@ -44,13 +44,15 @@ architecture rtl of nano_iws_top is
     signal v_user_a : std_logic_vector(11 downto 0);
     signal v_user_d : std_logic_vector(7 downto 0);
     signal mode : std_logic_vector(2 downto 0);
-    signal r1 : std_logic_vector(7 downto 0);
-    signal r6 : std_logic_vector(6 downto 0);
-    signal r9 : std_logic_vector(4 downto 0);
-    signal r10 : std_logic_vector(6 downto 0);
-    signal r11 : std_logic_vector(4 downto 0);
-    signal start : std_logic_vector(13 downto 0);
-    signal cursor : std_logic_vector(13 downto 0);
+    signal v_ma : std_logic_vector(13 downto 0);
+    signal v_ra : std_logic_vector(4 downto 0);
+    signal v_dot : std_logic_vector(2 downto 0);
+    signal v_de : std_logic;
+    signal v_cursor : std_logic;
+    signal v_hs : std_logic;
+    signal v_vs : std_logic;
+    signal v_hde : std_logic;
+    signal v_frame : std_logic;
 begin
     -- a loss of lock of the video PLL, kept for the LED
     process (clk) begin
@@ -69,22 +71,24 @@ begin
     led <= (not vid_lost) & sys_led(4 downto 0);           -- active low
 
     sys : entity work.nano_sys
-        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE155 => CE155, CE150 => CE150, IWS => true)
+        generic map (CLK_HZ => CLK_HZ, BAUD => BAUD, CE155 => CE155, CE150 => CE150, IWS => true,
+                     IWS_H_BACK => 250,        -- 1680 dots a line, for the PLL setting of iws_hdmi
+                     IWS_BLINK => 2)           -- at 30 Hz, the same blink times as at 60 Hz
         port map (
             clk => clk, btn_rst => btn_rst, uart_rx => uart_rx, uart_tx => uart_tx, led => sys_led,
             sd_clk => open, sd_cs_n => open, sd_mosi => open, sd_miso => '1',
-            iws_vclk => pix_clk, iws_cell => v_cell, iws_text => v_text, iws_color => v_color,
+            iws_vclk => pix_clk, iws_vrst => vid_rst, iws_cell => v_cell, iws_text => v_text, iws_color => v_color,
             iws_graph => v_graph, iws_font_a => v_font_a, iws_font_d => v_font_d,
-            iws_user_a => v_user_a, iws_user_d => v_user_d, iws_mode => mode, iws_r1 => r1,
-            iws_r6 => r6, iws_r9 => r9, iws_r10 => r10, iws_r11 => r11, iws_start => start,
-            iws_cursor => cursor);
+            iws_user_a => v_user_a, iws_user_d => v_user_d, iws_mode => mode,
+            iws_ma => v_ma, iws_ra => v_ra, iws_dot => v_dot, iws_de => v_de, iws_cursor => v_cursor,
+            iws_hs => v_hs, iws_vs => v_vs, iws_hde => v_hde, iws_frame => v_frame);
 
     hdmi : entity work.iws_hdmi
         port map (
             clk_27m => clk, reset => btn_rst, pix_clk => pix_clk, vid_rst => vid_rst,
             v_cell => v_cell, v_text => v_text, v_color => v_color, v_graph => v_graph,
             v_font_a => v_font_a, v_font_d => v_font_d, v_user_a => v_user_a, v_user_d => v_user_d,
-            mode => mode, crtc_r1 => r1, crtc_r6 => r6, crtc_r9 => r9, crtc_r10 => r10,
-            crtc_r11 => r11, crtc_start => start, crtc_cursor => cursor,
+            mode => mode, v_ma => v_ma, v_ra => v_ra, v_dot => v_dot, v_de => v_de, v_cursor => v_cursor,
+            v_hs => v_hs, v_vs => v_vs, v_hde => v_hde, v_frame => v_frame,
             tmds_clk_p => tmds_clk_p, tmds_clk_n => tmds_clk_n, tmds_d_p => tmds_d_p, tmds_d_n => tmds_d_n);
 end architecture;

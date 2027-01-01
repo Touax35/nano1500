@@ -29,7 +29,7 @@ ghdl_a $R/SC613128F_pkg.vhd $R/LH5810_pkg.vhd $R/LH5810.vhd $R/TC40H000F.vhd $R/
     $ROOT/pc1500/devices/ce158/rtl/CE158_clk.vhd $ROOT/pc1500/devices/ce158/rtl/CE158.vhd $ROOT/pc1500/devices/ce158/rtl/RS232_STREAM.vhd $ROOT/pc1500/devices/ce155/rtl/CE155_core.vhd \
     $ROOT/pc1500/devices/ce150/rtl/CE150_rom_pkg.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_rom.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_plotter.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_link.vhd $ROOT/pc1500/devices/ce150/rtl/CE150_cmt.vhd $ROOT/pc1500/devices/ce150/rtl/CE150.vhd \
     $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom_pkg.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500_rom.vhd $ROOT/pc1500/devices/microsd1500/rtl/sd_spi_port.vhd $ROOT/pc1500/devices/microsd1500/rtl/microsd1500.vhd \
-    $ROOT/pc1500/devices/iws/rtl/iws_rom_pkg.vhd $ROOT/pc1500/devices/iws/rtl/iws_video.vhd \
+    $R/MC6845.vhd $ROOT/pc1500/devices/iws/rtl/iws_rom_pkg.vhd $ROOT/pc1500/devices/iws/rtl/iws_video.vhd \
     $K/kvm_pkg.vhd $K/uart_rx.vhd $K/uart_tx.vhd $K/sync_fifo.vhd $K/frame_rx.vhd $K/frame_tx.vhd $K/kvm_keymatrix.vhd $K/kvm_bridge.vhd $HERE/rtl/nano_dbg.vhd $HERE/rtl/pc1500_emu.vhd $ROOT/pc1500/devices/pc1500_xram/rtl/pc1500_xram.vhd $HERE/rtl/pc1500_xram_emu.vhd $HERE/sim/tb_pc1500_emu.vhd
 # TOP=1: the top level over its UART (sim/tb_nano_top.vhd) instead of the ROM run
 if [ "${TOP:-0}" = 1 ]; then

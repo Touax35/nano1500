@@ -16,6 +16,8 @@ entity nano_sys is
         CE150  : boolean  := true;     -- the CE-150 on the board (not with XRAM: it uses A000H-BFFFH)
         MICROSD : boolean  := true;     -- the microSD interface (not with XRAM: both use 8000H-9FFFH)
         IWS     : boolean  := false;    -- the IWS video interface (not with XRAM, CE-158 or microSD)
+        IWS_H_BACK : positive := 220;  -- HDMI timing of the IWS card, see MC6845
+        IWS_BLINK : natural range 0 to 3 := 3;
         XRAM_INIT : string := ""        -- preload file of the extended RAM (hex, one byte a line)
     );
     port (
@@ -31,6 +33,7 @@ entity nano_sys is
         sd_miso : in  std_logic;                       -- DAT0
         -- display side of the IWS video interface (see iws_video.vhd), used with IWS
         iws_vclk    : in  std_logic := '0';
+        iws_vrst    : in  std_logic := '0';
         iws_cell    : in  std_logic_vector(10 downto 0) := (others => '0');
         iws_text    : out std_logic_vector(7 downto 0);
         iws_color   : out std_logic_vector(7 downto 0);
@@ -40,13 +43,15 @@ entity nano_sys is
         iws_user_a  : in  std_logic_vector(11 downto 0) := (others => '0');
         iws_user_d  : out std_logic_vector(7 downto 0);
         iws_mode    : out std_logic_vector(2 downto 0);
-        iws_r1      : out std_logic_vector(7 downto 0);
-        iws_r6      : out std_logic_vector(6 downto 0);
-        iws_r9      : out std_logic_vector(4 downto 0);
-        iws_r10     : out std_logic_vector(6 downto 0);
-        iws_r11     : out std_logic_vector(4 downto 0);
-        iws_start   : out std_logic_vector(13 downto 0);
-        iws_cursor  : out std_logic_vector(13 downto 0)
+        iws_ma      : out std_logic_vector(13 downto 0);
+        iws_ra      : out std_logic_vector(4 downto 0);
+        iws_dot     : out std_logic_vector(2 downto 0);
+        iws_de      : out std_logic;
+        iws_cursor  : out std_logic;
+        iws_hs      : out std_logic;
+        iws_vs      : out std_logic;
+        iws_hde     : out std_logic;
+        iws_frame   : out std_logic
     );
 end entity;
 
@@ -145,7 +150,8 @@ begin
     g_std : if not XRAM generate
     u_emu : entity work.pc1500_emu
         generic map (CLK_HZ => CLK_HZ, CE158_ON => HAS_CE158, CE155_ON => CE155, CE150_ON => HAS_CE150,
-                     MICROSD_ON => HAS_MICROSD, IWS_ON => IWS)
+                     MICROSD_ON => HAS_MICROSD, IWS_ON => IWS,
+                     IWS_H_BACK => IWS_H_BACK, IWS_BLINK => IWS_BLINK)
         port map (
             clk => clk, rst => emu_rst, por => rst, keys => keys,
             disp_addr => disp_addr, disp_data => disp_data,
@@ -156,6 +162,7 @@ begin
             dbg_pos => dbg_pos, dbg_ad => dbg_ad, dbg_rw => dbg_rw, dbg_do => dbg_do, dbg_fl => dbg_fl,
             sd_clk => sd_clk, sd_cs_n => sd_cs_n, sd_mosi => sd_mosi, sd_miso => sd_miso,
             iws_vclk => iws_vclk,
+            iws_vrst => iws_vrst,
             iws_cell => iws_cell,
             iws_text => iws_text,
             iws_color => iws_color,
@@ -165,13 +172,16 @@ begin
             iws_user_a => iws_user_a,
             iws_user_d => iws_user_d,
             iws_mode => iws_mode,
-            iws_r1 => iws_r1,
-            iws_r6 => iws_r6,
-            iws_r9 => iws_r9,
-            iws_r10 => iws_r10,
-            iws_r11 => iws_r11,
-            iws_start => iws_start,
-            iws_cursor => iws_cursor);
+            iws_ma => iws_ma,
+            iws_ra => iws_ra,
+            iws_dot => iws_dot,
+            iws_de => iws_de,
+            iws_cursor => iws_cursor,
+            iws_hs => iws_hs,
+            iws_vs => iws_vs,
+            iws_hde => iws_hde,
+            iws_frame => iws_frame,
+            iws_r1 => open, iws_r10 => open, iws_cur_a => open);
 
     end generate g_std;
 
@@ -183,13 +193,15 @@ begin
     iws_font_d <= (others => '0');
     iws_user_d <= (others => '0');
     iws_mode <= (others => '0');
-    iws_r1 <= (others => '0');
-    iws_r6 <= (others => '0');
-    iws_r9 <= (others => '0');
-    iws_r10 <= (others => '0');
-    iws_r11 <= (others => '0');
-    iws_start <= (others => '0');
-    iws_cursor <= (others => '0');
+    iws_ma <= (others => '0');
+    iws_ra <= (others => '0');
+    iws_dot <= (others => '0');
+    iws_de <= '0';
+    iws_cursor <= '0';
+    iws_hs <= '0';
+    iws_vs <= '0';
+    iws_hde <= '0';
+    iws_frame <= '0';
     u_emu : entity work.pc1500_xram_emu
         generic map (CLK_HZ => CLK_HZ, XRAM_INIT => XRAM_INIT)
         port map (

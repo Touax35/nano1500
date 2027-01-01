@@ -3,11 +3,15 @@
 This bitstream gives the PC-1500 of the board the IWS Video Interface: 80 x 25 or 40 x 25 characters on HDMI. The ROM of the card is the original one, without a change. What the hardware does is in [../../pc1500/devices/iws/doc/SPECIFICATION.md](../../pc1500/devices/iws/doc/SPECIFICATION.md).
 
 ```
-nano_iws_top --- nano_sys --- pc1500_emu --- iws_video (ROM, RAMs, registers)
+nano_iws_top --- nano_sys --- pc1500_emu --- iws_video (ROM, RAMs, mode register)
+        |                                         |   `--- MC6845 (CRT controller)
+        |                                         |  addresses, cursor and sync,
         |                                         |  second port of the memories
         `------- iws_hdmi --- iws_display <-------'
                      `------- hdmi_out ---> HDMI
 ```
+
+`MC6845` (`pc1500/components/rtl/MC6845.vhd`) gives the address of each cell, the cursor and the sync of the HDMI mode. `iws_display` makes the pixels, and `hdmi_out` sends them.
 
 ## Build and load
 

@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run sim/tb_iws_display.vhd in GHDL and compare every pixel of its two frames with a
 model of the picture, made from the font EPROM and the same memory contents.
-Writes PNG copies in build/iws_display/. Needs GHDL (GHDL=)."""
+Writes PNG copies in build/iws_display/, or in BUILD=, which it empties first. Needs GHDL (GHDL=)."""
 import os, shutil, struct, subprocess, sys, zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 ROOT = HERE.parent
 GHDL = os.environ.get('GHDL') or shutil.which('ghdl') or str(Path.home() / 'ghdl/bin/ghdl')
-B = HERE / 'build/iws_display'
+B = Path(os.environ.get('BUILD') or HERE / 'build/iws_display')
 W, H, Y0 = 1280, 720, 85
 DEF_FG, DEF_BG = (0xE0, 0xE0, 0xE0), (0, 0, 0)
 
@@ -78,7 +78,7 @@ def main():
     shutil.rmtree(B, ignore_errors=True)
     B.mkdir(parents=True)
     iws = ROOT / 'pc1500/devices/iws/rtl'
-    files = [iws / 'iws_rom_pkg.vhd', iws / 'iws_video.vhd', HERE / 'rtl/video/iws/iws_display.vhd',
+    files = [ROOT / 'pc1500/components/rtl/MC6845.vhd', iws / 'iws_rom_pkg.vhd', iws / 'iws_video.vhd', HERE / 'rtl/video/iws/iws_display.vhd',
              HERE / 'sim/tb_iws_display.vhd']
     std = ['--std=08', '-frelaxed', f'--workdir={B}']
     subprocess.run([GHDL, '-a', *std, *map(str, files)], check=True)

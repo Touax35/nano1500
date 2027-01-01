@@ -8,7 +8,7 @@ of the card after each command.
   tools/test_iws.py --type 'CLS'     only these lines after NEW0, print the screens
   tools/test_iws.py --clk 27000000   at the clock of the board (default 10.4 MHz)
 
-Environment: GHDL, CPU5801_DIR, as tools/test.sh.
+Environment: GHDL, CPU5801_DIR, as tools/test.sh. BUILD: where to put iws_session (default build).
 """
 import argparse, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,7 +89,7 @@ def run(commands, clk, name):
         taps += "".join("%d%d" % k for k in keys)
         gaps += "0" * (len(keys) - 1) + str(gap)
         ends.append(len(taps) // 2)
-    b = os.path.abspath(os.path.join(HERE, "..", "build", "iws_" + name))
+    b = os.path.join(os.path.abspath(os.environ.get("BUILD") or os.path.join(HERE, "..", "build")), "iws_" + name)
     os.makedirs(b, exist_ok=True)
     # With the card the ROM also writes each key to the video screen. A key that comes while it
     # does that is lost, so the taps are slower than those of the other tests.

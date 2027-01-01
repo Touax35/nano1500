@@ -35,6 +35,8 @@ entity pc1500_emu is
         PLTLOG      : boolean  := false;       -- simulation: print the plotter as "PLT: us x y home pen color" on each change
         CE150_ON    : boolean  := true;        -- the printer and cassette interface
         MICROSD_ON  : boolean  := true;        -- the microSD interface
+        IWS_H_BACK  : positive := 220;         -- HDMI timing of the IWS card, see MC6845
+        IWS_BLINK   : natural range 0 to 3 := 3;
         IWS_ON      : boolean  := false        -- the IWS video interface (not with CE-158 or microSD)
     );
     port (
@@ -69,6 +71,7 @@ entity pc1500_emu is
         sd_miso     : in  std_logic := '1';
         -- display side of the IWS video interface (see iws_video.vhd)
         iws_vclk    : in  std_logic := '0';
+        iws_vrst    : in  std_logic := '0';
         iws_cell    : in  std_logic_vector(10 downto 0) := (others => '0');
         iws_text    : out std_logic_vector(7 downto 0);
         iws_color   : out std_logic_vector(7 downto 0);
@@ -78,13 +81,19 @@ entity pc1500_emu is
         iws_user_a  : in  std_logic_vector(11 downto 0) := (others => '0');
         iws_user_d  : out std_logic_vector(7 downto 0);
         iws_mode    : out std_logic_vector(2 downto 0);
+        iws_ma      : out std_logic_vector(13 downto 0);
+        iws_ra      : out std_logic_vector(4 downto 0);
+        iws_dot     : out std_logic_vector(2 downto 0);
+        iws_de      : out std_logic;
+        iws_cursor  : out std_logic;
+        iws_hs      : out std_logic;
+        iws_vs      : out std_logic;
+        iws_hde     : out std_logic;
+        iws_frame   : out std_logic;
+        -- registers of the CRT controller, for testbenches
         iws_r1      : out std_logic_vector(7 downto 0);
-        iws_r6      : out std_logic_vector(6 downto 0);
-        iws_r9      : out std_logic_vector(4 downto 0);
         iws_r10     : out std_logic_vector(6 downto 0);
-        iws_r11     : out std_logic_vector(4 downto 0);
-        iws_start   : out std_logic_vector(13 downto 0);
-        iws_cursor  : out std_logic_vector(13 downto 0)
+        iws_cur_a   : out std_logic_vector(13 downto 0)
     );
 end entity;
 
@@ -250,24 +259,25 @@ begin
     -- The IWS video interface on the connector.
     g_iws : if IWS_ON generate
         card : entity work.iws_video
+            generic map (H_BACK => IWS_H_BACK, BLINK_BIT => IWS_BLINK)
             port map (
                 clk => clk, RESET => por, PHI_OS => mod_pos,
                 AD => mod_ad, DI => mod_do, DO => diws, DOE => oeiws,
                 ME1 => mod_me1, RW => mod_rw, DME0 => mod_dme0, PV => mod_pv,
-                vclk => iws_vclk, v_cell => iws_cell, v_text => iws_text, v_color => iws_color,
+                vclk => iws_vclk, vrst => iws_vrst, v_cell => iws_cell, v_text => iws_text, v_color => iws_color,
                 v_graph => iws_graph, v_font_a => iws_font_a, v_font_d => iws_font_d,
                 v_user_a => iws_user_a, v_user_d => iws_user_d,
-                mode => iws_mode, crtc_r1 => iws_r1, crtc_r6 => iws_r6, crtc_r9 => iws_r9,
-                crtc_r10 => iws_r10, crtc_r11 => iws_r11, crtc_start => iws_start,
-                crtc_cursor => iws_cursor);
+                mode => iws_mode, v_ma => iws_ma, v_ra => iws_ra, v_dot => iws_dot, v_de => iws_de,
+                v_cursor => iws_cursor, v_hs => iws_hs, v_vs => iws_vs, v_hde => iws_hde, v_frame => iws_frame,
+                crtc_r1 => iws_r1, crtc_r10 => iws_r10, crtc_cursor => iws_cur_a);
     end generate g_iws;
     g_no_iws : if not IWS_ON generate
         diws <= (others => '0'); oeiws <= '0';
         iws_text <= (others => '0'); iws_color <= (others => '0'); iws_graph <= (others => '0');
         iws_font_d <= (others => '0'); iws_user_d <= (others => '0');
-        iws_mode <= (others => '0'); iws_r1 <= (others => '0'); iws_r6 <= (others => '0');
-        iws_r9 <= (others => '0'); iws_r10 <= (others => '0'); iws_r11 <= (others => '0');
-        iws_start <= (others => '0'); iws_cursor <= (others => '0');
+        iws_mode <= (others => '0'); iws_ma <= (others => '0'); iws_ra <= (others => '0'); iws_dot <= (others => '0');
+        iws_de <= '0'; iws_cursor <= '0'; iws_hs <= '0'; iws_vs <= '0'; iws_hde <= '0'; iws_frame <= '0';
+        iws_r1 <= (others => '0'); iws_r10 <= (others => '0'); iws_cur_a <= (others => '0');
     end generate g_no_iws;
 
     -- CE-150 on the connector.

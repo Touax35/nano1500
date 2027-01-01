@@ -99,7 +99,7 @@ The PLL, the clock divider and the serializers are at the same places in all of 
 
 | Item | Evidence | Strength |
 |---|---|---|
-| The computer changes the sync timing | In `rtl/video/iws/iws_display.vhd` the line and pixel counters run alone. Only the reset of the video side clears them. The card registers change only the text area inside the frame | Strong (source review) |
+| The computer changes the sync timing | In `rtl/video/iws/iws_display.vhd` (now in `pc1500/components/rtl/MC6845.vhd`) the line and pixel counters run alone. Only the reset of the video side clears them. The card registers change only the text area inside the frame | Strong (source review) |
 | A reset of the computer resets the video | Only the S1 button and the video PLL reset the HDMI side | Strong (source review) |
 | The CPU and the display compete for memory | Video, color, graphics and user character RAM are true dual-port block RAMs in the netlist. The display port is read only, its clock enable is always on, and the card gives no wait signal to the CPU | Strong (netlist check) |
 | A write to memory while the display reads it | It can spoil the byte that is read, so a few pixels for one frame. It cannot change the sync signals | Strong |
@@ -222,7 +222,7 @@ The `ON` key (F12 in the window) stops a program.
 | `rtl/nano_iws_top.vhd` | Has the fault LED on LED 5. Not committed |
 | `doc/iws.md` | One sentence about the dropouts changed. Not committed |
 
-To go back to the committed PLL setting and keep the fault LED, set `IDIV_SEL => 7`, `FBDIV_SEL => 54`, `ODIV_SEL => 4` in `iws_hdmi.vhd`, remove `H_BACK => 250`, and correct the header comment.
+To go back to the committed PLL setting and keep the fault LED, set `IDIV_SEL => 7`, `FBDIV_SEL => 54`, `ODIV_SEL => 4` in `iws_hdmi.vhd`, remove `IWS_H_BACK => 250` in `nano_iws_top.vhd` (it was `H_BACK` in `iws_hdmi.vhd` before the CRT controller became `MC6845.vhd`), and correct the header comment.
 
 The files under `build/` are not in git, and a clean can remove them. You can build the 37.125 MHz bitstream again. Restore `rtl/video/iws/iws_hdmi.vhd` and `rtl/nano_iws_top.vhd` to the committed version first, because the build takes the files of the working tree:
 

@@ -86,7 +86,7 @@ begin
                   c2_tx_data => c2td, c2_tx_valid => c2tv, c2_tx_ready => c2tr,
                   dbg_pos => dpos, dbg_ad => dad, dbg_rw => drw, dbg_do => ddo, dbg_fl => dfl,
                   iws_vclk => clk, iws_cell => vcell, iws_text => vtext, iws_color => vcolor,
-                  iws_mode => imode, iws_r1 => ir1, iws_r10 => ir10, iws_cursor => icursor);
+                  iws_mode => imode, iws_r1 => ir1, iws_r10 => ir10, iws_cur_a => icursor);
     end generate g_std;
     g_xram : if XRAM generate
     dut_x : entity work.pc1500_xram_emu

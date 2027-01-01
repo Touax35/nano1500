@@ -22,12 +22,12 @@ architecture sim of tb_iws_display is
     signal ua : std_logic_vector(11 downto 0);
     signal vt, vc, vg, vf, vu : std_logic_vector(7 downto 0);
     signal mode : std_logic_vector(2 downto 0);
-    signal r1 : std_logic_vector(7 downto 0);
-    signal r6, r10 : std_logic_vector(6 downto 0);
-    signal r9, r11 : std_logic_vector(4 downto 0);
-    signal start, cursor : std_logic_vector(13 downto 0);
+    signal ma : std_logic_vector(13 downto 0);
+    signal ra : std_logic_vector(4 downto 0);
+    signal dot : std_logic_vector(2 downto 0);
+    signal tde, cur, ths, tvs, hde, tick : std_logic;
     signal rgb : std_logic_vector(23 downto 0);
-    signal hs, vs, de, tick : std_logic;
+    signal hs, vs, de : std_logic;
     type bytes_t is array (natural range <>) of natural;
 begin
     clk <= not clk after 18 ns;
@@ -37,17 +37,18 @@ begin
     card : entity work.iws_video
         port map (clk => clk, RESET => rst, PHI_OS => phi, AD => ad, DI => di, DO => open, DOE => open,
                   ME1 => me1, RW => rw, DME0 => '0', PV => '0',
-                  vclk => vclk, v_cell => cell, v_text => vt, v_color => vc, v_graph => vg,
+                  vclk => vclk, vrst => rst, v_cell => cell, v_text => vt, v_color => vc, v_graph => vg,
                   v_font_a => fa, v_font_d => vf, v_user_a => ua, v_user_d => vu,
-                  mode => mode, crtc_r1 => r1, crtc_r6 => r6, crtc_r9 => r9, crtc_r10 => r10,
-                  crtc_r11 => r11, crtc_start => start, crtc_cursor => cursor);
+                  mode => mode, v_ma => ma, v_ra => ra, v_dot => dot, v_de => tde, v_cursor => cur,
+                  v_hs => ths, v_vs => tvs, v_hde => hde, v_frame => tick,
+                  crtc_r1 => open, crtc_r10 => open, crtc_cursor => open);
 
     video : entity work.iws_display
-        port map (clk => vclk, rst => rst, v_cell => cell, v_text => vt, v_color => vc, v_graph => vg,
+        port map (clk => vclk, v_cell => cell, v_text => vt, v_color => vc, v_graph => vg,
                   v_font_a => fa, v_font_d => vf, v_user_a => ua, v_user_d => vu,
-                  mode => mode, crtc_r1 => r1, crtc_r6 => r6, crtc_r9 => r9, crtc_r10 => r10,
-                  crtc_r11 => r11, crtc_start => start, crtc_cursor => cursor,
-                  frame_tick => tick, rgb => rgb, hs => hs, vs => vs, de => de);
+                  mode => mode, v_ma => ma, v_ra => ra, v_dot => dot, v_de => tde, v_cursor => cur,
+                  v_hs => ths, v_vs => tvs, v_hde => hde, v_frame => tick,
+                  rgb => rgb, hs => hs, vs => vs, de => de);
 
     process
         procedure write(a : natural; d : natural) is
