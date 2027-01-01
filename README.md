@@ -101,7 +101,7 @@ The ROM does not read the keyboard while it prints or changes the pen, so a key 
 
 The PC-1500 window opens at the top left of the screen and the CE-150 window opens to its right, or below it when the screen is too narrow.
 
-The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1-F11, arrows, Enter, Space, F12 for ON/BREAK, Shift+F12 for OFF, Ctrl+F12 for ALL RESET. Delete and Backspace are DEL (SHIFT, then ◀), so the Mac "delete" key deletes. Each key is a tap of 60 ms down and 60 ms up, because the ROM needs a key to be down for 24 scans. A mouse click presses a key.
+The window keys are those of `pc1500/devices/pc1500/sdl/lcd_view.c`: letters, F1-F11, arrows, Enter, Space, F12 for ON/BREAK, Shift+F12 for OFF, Ctrl+F12 for ALL RESET. Ctrl and a letter is DEF, then the letter (only in `nano_view`). Delete is DEL (SHIFT, then ◀), which deletes the character under the cursor and does nothing at the end of a line. Backspace (the Mac "delete" key) is ◀, then DEL, so it erases the character before the cursor, and it repeats when you hold it. At the start of a line it deletes the first character. Each key is a tap of 60 ms down and 60 ms up, because the ROM needs a key to be down for 24 scans. A mouse click presses a key.
 
 ## Firmware bitstream with a program in the RAM
 

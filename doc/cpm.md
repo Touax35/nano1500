@@ -45,17 +45,22 @@ The LCD part of the `nano_view` window stays blank. The screen is on HDMI. The c
 
 ### PC-1500 keys
 
+`nano.sh` shows these keys in a panel under the keyboard of the window, and in the terminal. It does this when the name of the bitstream holds `cpm`, or with `--cpm`. With `--no-load`, give `--cpm`.
+
+To type Ctrl-S, hold Ctrl and press S, as on any computer. The window then sends DEF and S. You can also press F9, release it, then press S. On a Mac, hold `fn` for the F keys, or click the key in the window. The Mac "delete" key is Backspace, and `fn` with it is Delete.
+
 | Key | Result |
 |---|---|
 | SHIFT, then a key | The second character of the key. SHIFT is a prefix: press it, then release it. |
-| DEF (F9), then a letter | Control character |
+| Ctrl and a letter, or DEF (F9), then a letter | Control character |
 | DEF, then `(` `)` `-` SPACE | `[` `]` `_` ESC |
 | SML (F10) | Changes between capital and small letters |
 | F12 (ON) | Ctrl-C |
 | CL (F7) | Ctrl-X: delete the line |
 | MODE (F8) | ESC |
-| Delete | DEL |
-| Left, Right, Up, Down | 08H, TAB, 0BH, 0AH |
+| Backspace, or Left | Ctrl-H: erases the last character. Backspace repeats when you hold it. |
+| Delete | DEL (7FH): erases the last character and shows it again, as on a printing terminal |
+| Right, Up, Down | TAB, Ctrl-K, Ctrl-J |
 
 The BIOS takes a key when it sees it for the first time. It does not look for keys while a program computes, so a key that is pressed and released in that time is lost.
 

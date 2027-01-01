@@ -8,20 +8,26 @@ sends (message 'D', 160 bytes) and sends the keys as key events (message 'E', on
 The drawing is pc1500_view.c, the key state is pc1500_keys.c, the host key map is the one of
 pc1500/devices/pc1500/sdl/lcd_view.c, so the window looks and types like the one of Sail.
 
-Keys: letters, keypad digits, arrows, F1-F11, Enter, Space are PC-1500 keys. Delete and
-Backspace are DEL (SHIFT, then LEFT).
+Keys: letters, keypad digits, arrows, F1-F11, Enter, Space are PC-1500 keys. Delete is
+DEL (SHIFT, then LEFT). Backspace erases the character before the cursor: see erase_back.
 F12 is ON/BREAK. Shift+F12 is OFF. Ctrl+F12 is the ALL RESET switch (CTRL, address 0x0008).
+Ctrl and a letter is DEF, then the letter (Ctrl-C and so on in CP/M).
 Other characters type their PC-1500 keys. A mouse click presses the key under it.
 Each key is a tap: down for TAP_DOWN_MS, up for TAP_UP_MS, in order (the ROM needs a key
 to be down for 24 scans). ON/BREAK is down as long as F12 or the mouse button is.
 
-Usage: nano_view [--socket PATH] [--scale S] [--headless] [--bmp FILE] [--text FILE]
+With --cpm a panel under the keyboard shows the keys of CP/M: which keys give Ctrl-C, ESC and the
+other characters that the PC-1500 keyboard does not have. The table is the one of the BIOS,
+cpm5801/os/nano_kbd.inc. Keep them in step.
+
+Usage: nano_view [--socket PATH] [--scale S] [--cpm] [--headless] [--bmp FILE] [--text FILE]
                  [--type TEXT] [--seconds N]
   --socket   control socket of kvm1500d (default /tmp/kvm1500/control.sock)
+  --cpm      the board runs CP/M: show its key table
   --headless no window: draw into memory (use with --bmp)
   --bmp      save the picture to FILE at exit and once a second
   --text     write the dots to FILE as text at exit
-  --type     type TEXT after the first picture ({ON} presses ON/BREAK, {DEL}, {RESET})
+  --type     type TEXT after the first picture ({ON} presses ON/BREAK, {BS}, {DEL}, {RESET})
   --seconds  quit after N seconds
 */
 
@@ -37,6 +43,7 @@ Usage: nano_view [--socket PATH] [--scale S] [--headless] [--bmp FILE] [--text F
 #include <unistd.h>
 #include <SDL3/SDL.h>
 #include "pc1500_keycodes.h"
+#include "pc1500_font.h"
 #include "pc1500_keys.h"
 #include "pc1500_view.h"
 
@@ -206,7 +213,9 @@ static void on_step(Uint64 now)
 
 /* ---- host keys: the map of lcd_view.c ---- */
 
-enum key_action { KA_HELD, KA_TAP, KA_ON, KA_RESET };
+static bool cpm;                  /* --cpm: the board runs CP/M */
+
+enum key_action { KA_HELD, KA_TAP, KA_ON, KA_RESET, KA_BACK };
 
 typedef struct {
     SDL_Keycode key;
@@ -241,7 +250,7 @@ static const KeyMapEntry kKeyMap[] = {
     TAP1(SDLK_TAB, 0, PC1500_SHIFT),
     TAP2(SDLK_INSERT, 0, PC1500_SHIFT, PC1500_RIGHT),
     TAP2(SDLK_DELETE, 0, PC1500_SHIFT, PC1500_LEFT),
-    TAP2(SDLK_BACKSPACE, 0, PC1500_SHIFT, PC1500_LEFT),  /* the Mac "delete" key is DEL too */
+    { SDLK_BACKSPACE, 0, KA_BACK, { 0, 0 }, 0 },         /* the Mac "delete" key */
 };
 
 static const int kLetter[26] = {
@@ -299,6 +308,19 @@ static int mouse_key = VIEW_KEY_NONE;
 
 static void tap_code(int code) { tap_queue(&code, 1); }
 
+/* Erase the character before the cursor. In CP/M, LEFT is Ctrl-H, which does this. The PC-1500 has
+   no such key: DEL deletes the character under the cursor, so at the end of a line it does nothing.
+   LEFT, then DEL works at the end and inside a line. At the start of a line, where LEFT does not
+   move, it deletes the first character. */
+static void erase_back(void)
+{
+    static const int keys[3] = { PC1500_LEFT, PC1500_SHIFT, PC1500_LEFT };
+    tap_queue(keys, cpm ? 1 : 3);
+}
+
+/* All the taps are sent, and the last key is up. */
+static bool taps_idle(void) { return tap_cur < 0 && tap_head == tap_tail; }
+
 static const KeyMapEntry *find_key(SDL_Keycode key, SDL_Keymod mod)
 {
     SDL_Keymod have = 0;
@@ -316,8 +338,11 @@ static void handle_key_down(const SDL_KeyboardEvent *ev)
 {
     text_consumed = false;
     if (ev->key >= SDLK_A && ev->key <= SDLK_Z) {
-        if (!ev->repeat)
+        if (!ev->repeat) {
+            if (ev->mod & SDL_KMOD_CTRL)
+                tap_code(PC1500_DEF);
             tap_code(kLetter[ev->key - SDLK_A]);
+        }
         text_consumed = true;
         return;
     }
@@ -325,13 +350,15 @@ static void handle_key_down(const SDL_KeyboardEvent *ev)
     if (!e)
         return;
     text_consumed = true;
-    if (ev->repeat)
+    /* Only Backspace repeats, and not faster than the board takes the keys. */
+    if (ev->repeat && !(e->action == KA_BACK && taps_idle()))
         return;
     switch (e->action) {
         case KA_HELD: tap_code(e->codes[0]); break;
         case KA_TAP:  tap_queue(e->codes, e->n); break;
         case KA_ON:   f12_is_on = true; on_press(); break;
         case KA_RESET: send_reset(); break;
+        case KA_BACK: erase_back(); break;
     }
 }
 
@@ -357,7 +384,7 @@ static void handle_text(const char *text)
     }
 }
 
-/* --type: queue the text. {ON}, {DEL}, {RESET} and {SHIFT} are keys. */
+/* --type: queue the text. {ON}, {BS}, {DEL}, {RESET} and {SHIFT} are keys. */
 static void type_text(const char *s)
 {
     while (*s) {
@@ -366,6 +393,7 @@ static void type_text(const char *s)
             if (e) {
                 size_t n = (size_t)(e - s) - 1;
                 if (n == 2 && !strncmp(s + 1, "ON", 2)) { on_press(); on_release(); }
+                else if (n == 2 && !strncmp(s + 1, "BS", 2)) erase_back();
                 else if (n == 3 && !strncmp(s + 1, "DEL", 3)) { int c[2] = { PC1500_SHIFT, PC1500_LEFT }; tap_queue(c, 2); }
                 else if (n == 5 && !strncmp(s + 1, "SHIFT", 5)) tap_code(PC1500_SHIFT);
                 else if (n == 5 && !strncmp(s + 1, "RESET", 5)) send_reset();
@@ -387,12 +415,122 @@ static SDL_Window *window;
 static SDL_Surface *surface;
 static SDL_Renderer *renderer;
 
+/* ---- the key table of CP/M (--cpm) ---- */
+
+/* The panel starts under the last host key badge and covers the help line of pc1500_view.c, which
+   is about the PC-1500. */
+#define CPM_Y 835
+#define CPM_H 340
+
+static int view_h = VIEW_H;
+
+static const SDL_Color kCpmBack  = {  36,  36,  36, 255 };
+static const SDL_Color kCpmText  = { 240, 240, 236, 255 };
+static const SDL_Color kCpmDim   = { 176, 176, 170, 255 };
+static const SDL_Color kCpmHead  = { 250, 190,  90, 255 };
+static const SDL_Color kCpmBadge = {  34,  92, 186, 255 };
+
+/* One line: what you want, the host keys to press one after the other, and a note. */
+typedef struct { const char *want, *key1, *key2, *note; } CpmKey;
+
+static const struct { float x, keys, note; const char *title; CpmKey k[7]; } kCpm[] = {
+    { 50, 190, 370, "CONTROL KEYS", {
+        { "Ctrl-C", "Ctrl+C", NULL, "stop, or restart CP/M (also F12)" },
+        { "Ctrl-S", "Ctrl+S", NULL, "stop the output, any key continues" },
+        { "Ctrl-P", "Ctrl+P", NULL, "printer copy on or off" },
+        { "Ctrl-Z", "Ctrl+Z", NULL, "end of a text" },
+        { "Ctrl-R", "Ctrl+R", NULL, "show the line again" },
+        { "Ctrl-...", "Ctrl+letter", NULL, "every other letter" },
+        { "Ctrl-...", "F9", "letter", "the same, one after the other" } } },
+    { 800, 940, 1085, "EDIT KEYS", {
+        { "Erase", "Backspace", NULL, "last character (Ctrl-H)" },
+        { "Erase line", "F7", NULL, "Ctrl-X" },
+        { "ESC", "F8", NULL, NULL },
+        { "TAB", "\xE2\x86\x92", NULL, "Ctrl-I" },
+        { "DEL", "Delete", NULL, "erases, and shows it again" },
+        { "Line feed", "\xE2\x86\x93", NULL, "Ctrl-J" },
+        { "Up", "\xE2\x86\x91", NULL, "Ctrl-K" } } },
+    { 1400, 1560, 1720, "CHARACTERS", {
+        { "abc / ABC", "F10", NULL, "changes the case" },
+        { "[", "F9", "(", NULL },
+        { "]", "F9", ")", NULL },
+        { "_", "F9", "-", NULL },
+        { NULL, NULL, NULL, NULL } } },
+};
+
+static void panel_text(enum font_face f, float x, float y, float cap, const char *s, SDL_Color c)
+{
+    if (font_draw(renderer, f, x, y, cap, ALIGN_LEFT, s, c))
+        return;
+    float k = cap / 7;                      /* no font: the 8x8 font of SDL */
+    SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
+    SDL_SetRenderScale(renderer, k, k);
+    SDL_RenderDebugText(renderer, x / k, y / k, s);
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+}
+
+/* A host key in the blue of the badges on the keyboard. Returns the x after it. */
+static float cpm_badge(float x, float y, const char *s)
+{
+    float w = font_width(FONT_KEY, 19, s);
+    if (w == 0)
+        w = strlen(s) * 21.7f;
+    w = SDL_max(w, 20) + 18;
+    SDL_FRect b = { x, y - 8, w, 35 };
+    SDL_SetRenderDrawColor(renderer, kCpmBadge.r, kCpmBadge.g, kCpmBadge.b, 255);
+    SDL_RenderFillRect(renderer, &b);
+    if (!font_draw_centred(renderer, FONT_KEY, x + w / 2, y + 9.5f, 19, s, kCpmText))
+        panel_text(FONT_KEY, x + 9, y, 19, s, kCpmText);
+    return x + w;
+}
+
+static void cpm_panel(void)
+{
+    SDL_FRect back = { 0, CPM_Y, VIEW_W, CPM_H };
+    SDL_SetRenderDrawColor(renderer, kCpmBack.r, kCpmBack.g, kCpmBack.b, 255);
+    SDL_RenderFillRect(renderer, &back);
+    for (size_t i = 0; i < SDL_arraysize(kCpm); i++) {
+        float y = CPM_Y + 16;
+        panel_text(FONT_BOLD, kCpm[i].x, y, 19, kCpm[i].title, kCpmHead);
+        for (size_t j = 0; j < SDL_arraysize(kCpm[i].k) && kCpm[i].k[j].want; j++) {
+            const CpmKey *k = &kCpm[i].k[j];
+            y = CPM_Y + 58 + 39 * (float)j;
+            panel_text(FONT_BOLD, kCpm[i].x, y, 19, k->want, kCpmText);
+            float x = cpm_badge(kCpm[i].keys, y, k->key1);
+            if (k->key2)
+                cpm_badge(x + 14, y, k->key2);
+            if (k->note)
+                panel_text(FONT_PLAIN, kCpm[i].note, y + 1, 17, k->note, kCpmDim);
+        }
+    }
+    float x = kCpm[2].x, y = CPM_Y + 58 + 39 * 4;
+    panel_text(FONT_PLAIN, x, y + 1, 17, "Two blue keys: one, then the other. Ctrl+F12: reset.", kCpmText);
+    panel_text(FONT_PLAIN, x, y + 40, 17, "On a Mac, delete is Backspace, fn+delete is Delete.", kCpmText);
+    panel_text(FONT_PLAIN, x, y + 79, 17, "F keys on a Mac: hold fn, or click the PC-1500 key.", kCpmText);
+}
+
+/* The help line of pc1500_view.c is about the emulator of Sail, where Backspace is LEFT. */
+static void pc1500_help(void)
+{
+    SDL_FRect r = { 166, 836, 1780, 26 };
+    SDL_SetRenderDrawColor(renderer, 200, 200, 196, 255);       /* kCase */
+    SDL_RenderFillRect(renderer, &r);
+    panel_text(FONT_PLAIN, 170, 840, 15, "host key for the PC-1500 key above.   Backspace: erase before the cursor   "
+             "Delete: DEL   Insert: INS", (SDL_Color){ 34, 34, 34, 255 });
+    panel_text(FONT_PLAIN, 1160, 840, 15, "Ctrl+letter: DEF, letter   Ctrl+F12: ALL RESET   Click a key to press it.",
+             (SDL_Color){ 34, 34, 34, 255 });
+}
+
 static void draw(void)
 {
     uint64_t buf[DISP_RAM];
     for (int i = 0; i < DISP_RAM; i++)
         buf[i] = display[i];
     view_draw(renderer, buf);
+    if (cpm)
+        cpm_panel();
+    else
+        pc1500_help();
 }
 
 static void save_bmp(const char *path)
@@ -462,12 +600,13 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--socket") && i + 1 < argc) path = argv[++i];
         else if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = (float)atof(argv[++i]);
         else if (!strcmp(argv[i], "--headless")) headless = true;
+        else if (!strcmp(argv[i], "--cpm")) { cpm = true; view_h = CPM_Y + CPM_H; }
         else if (!strcmp(argv[i], "--bmp") && i + 1 < argc) bmp = argv[++i];
         else if (!strcmp(argv[i], "--text") && i + 1 < argc) txt = argv[++i];
         else if (!strcmp(argv[i], "--type") && i + 1 < argc) type = argv[++i];
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atoi(argv[++i]);
         else {
-            fprintf(stderr, "usage: nano_view [--socket PATH] [--scale S] [--headless] [--bmp FILE] [--text FILE] [--type TEXT] [--seconds N]\n");
+            fprintf(stderr, "usage: nano_view [--socket PATH] [--scale S] [--cpm] [--headless] [--bmp FILE] [--text FILE] [--type TEXT] [--seconds N]\n");
             return 2;
         }
     }
@@ -475,7 +614,7 @@ int main(int argc, char **argv)
         return 1;
     keys_reset();
     if (headless) {
-        surface = SDL_CreateSurface(VIEW_W, VIEW_H, SDL_PIXELFORMAT_XRGB8888);
+        surface = SDL_CreateSurface(VIEW_W, view_h, SDL_PIXELFORMAT_XRGB8888);
         if (surface)
             renderer = SDL_CreateSoftwareRenderer(surface);
     } else {
@@ -483,7 +622,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "nano_view: SDL_Init failed: %s\n", SDL_GetError());
             return 1;
         }
-        window = SDL_CreateWindow("PC-1500", (int)(VIEW_W * scale), (int)(VIEW_H * scale), SDL_WINDOW_RESIZABLE);
+        window = SDL_CreateWindow(cpm ? "CP/M on the PC-1500 keyboard" : "PC-1500", (int)(VIEW_W * scale), (int)(view_h * scale), SDL_WINDOW_RESIZABLE);
         if (window) {
             /* top left of the screen, the CE-150 window of nano_paper goes to its right (or below it) */
             SDL_Rect u;
@@ -492,7 +631,7 @@ int main(int argc, char **argv)
             renderer = SDL_CreateRenderer(window, NULL);
         }
         if (renderer) {
-            SDL_SetRenderLogicalPresentation(renderer, VIEW_W, VIEW_H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+            SDL_SetRenderLogicalPresentation(renderer, VIEW_W, view_h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
             SDL_SetTextInputArea(window, NULL, 0);
             SDL_StartTextInput(window);
             SDL_AddEventWatch(resize_watch, NULL);
