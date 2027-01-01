@@ -2,7 +2,7 @@
 
 This report estimates how much of the Tang Nano 20K (GW2AR-18C) each peripheral of the PC-1500 uses. It helps you to decide which devices can go in one bitstream.
 
-State of the sources: 1 January 2027, `nano` df9d807 and `pc1500` 84c4b72, with the three changes of "Space that was saved" on top.
+State of the sources: 1 January 2027, `nano` 535d8ca and `pc1500` 84c4b72, with the three changes of "Space that was saved" on top.
 
 ## Result
 

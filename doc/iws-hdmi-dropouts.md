@@ -9,7 +9,7 @@ This report is for the person who continues the investigation. It gives the symp
 - The monitor loses the sync while letters are typed. The user saw no dropout while the board was idle or while only `SHIFT` was pressed.
 - The length of the line is not the condition. Dropouts also come before character 27.
 - With the same scripted typing, the 37.125 MHz build has 8 to 10 dropouts in a minute. A diagnostic build from almost the same sources has none, with three different layouts.
-- The smaller build (`nano` 778aa3a, `pc1500` 8e01405) also has none, with three different layouts. Its pixel clock is 37.8 MHz, so this clock alone does not cause the dropouts.
+- The smaller build (`nano` 2851609, `pc1500` 8e01405) also has none, with three different layouts. Its pixel clock is 37.8 MHz, so this clock alone does not cause the dropouts.
 - Two differences between the earlier build and the diagnostic build can explain the result: the diagnostic build has less logic, and its registers are farther from the HDMI serializers. The smaller build has both differences too, so the tests so far do not separate the two.
 
 ## The symptom
@@ -37,7 +37,7 @@ Not yet recorded:
 
 ## Builds that were tried
 
-"Earlier build" in this report is the 30 Hz build `build/iws_fix/nano_iws_prev.fs`. In this report, "committed sources" means the sources of 31 December 2026, `nano` 3851b09. A new build of the committed sources with seed 5 gives the same file, byte for byte. So the netlist and the layout in `build/iws_head/` are those of the earlier build.
+"Earlier build" in this report is the 30 Hz build `build/iws_fix/nano_iws_prev.fs`. In this report, "committed sources" means the sources of 31 December 2026, `nano` 9070261. A new build of the committed sources with seed 5 gives the same file, byte for byte. So the netlist and the layout in `build/iws_head/` are those of the earlier build.
 
 | Build | Pixel clock | PLL | Result |
 |---|---|---|---|
@@ -238,7 +238,7 @@ The `ON` key (F12 in the window) stops a program.
 
 To go back to the PLL setting of the earlier build and keep the fault LED, set `IDIV_SEL => 7`, `FBDIV_SEL => 54`, `ODIV_SEL => 4` in `iws_hdmi.vhd`, remove `IWS_H_BACK => 250` in `nano_iws_top.vhd` (it was `H_BACK` in `iws_hdmi.vhd` before the CRT controller became `MC6845.vhd`), and correct the header comment.
 
-The files under `build/` are not in git, and a clean can remove them. You can build the 37.125 MHz bitstream again. First check out `nano` 3851b09 and `pc1500` ba74283 in a separate copy of the workspace, because the build takes the files of the working tree:
+The files under `build/` are not in git, and a clean can remove them. You can build the 37.125 MHz bitstream again. First check out `nano` 9070261 and `pc1500` ba74283 in a separate copy of the workspace, because the build takes the files of the working tree:
 
 ```sh
 IWS=1 tools/synth.sh
