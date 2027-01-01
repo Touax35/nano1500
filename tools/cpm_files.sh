@@ -18,7 +18,7 @@ for f in lh5801_Pack lh5801_ISA_pkg lh5801_Reg lh5801_ALU lh5801_MCode lh5801; d
 done > "$B/cpu5801.files"
 for f in "$P/components/rtl/LH5801_core.vhd" "$P/components/rtl/LH5801.vhd" "$P/components/rtl/LH5810_pkg.vhd" \
     "$P/components/rtl/LH5810.vhd" "$B/bootrom_pkg.vhd" "$M/rtl/bootrom.vhd" \
-    "$P/devices/microsd1500/rtl/sd_spi_port.vhd" \
+    "$P/devices/microsd1500/rtl/sd_spi_port.vhd" "$P/devices/microsd1500/rtl/sd_image_port.vhd" \
     "$P/devices/microsd1500/rtl/microsd1500_rom_pkg.vhd" "$P/devices/microsd1500/rtl/microsd1500_rom.vhd" "$P/devices/microsd1500/rtl/microsd1500.vhd" \
     "$P/components/rtl/MC6845.vhd" "$P/devices/iws/rtl/iws_rom_pkg.vhd" "$P/devices/iws/rtl/iws_video.vhd" "$P/devices/iws/rtl/iws_display.vhd" \
     "$K/kvm_pkg.vhd" "$K/uart_rx.vhd" "$K/uart_tx.vhd" "$K/sync_fifo.vhd" "$K/frame_rx.vhd" "$K/frame_tx.vhd" \

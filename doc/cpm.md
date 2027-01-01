@@ -95,18 +95,26 @@ Other CP/M machines did the same. The Kaypro computers of 1984 have a chip of th
 
 ## Disks
 
-The card has no file system for CP/M. The disks are fixed areas, as in `cpm5801/machine/doc/io.md`. The card must be an SDHC card. All data on it is lost.
+The card is a FAT32 card. Each disk is a file in the root folder: `a.img`, `b.img`, `c.img` and `d.img`. The FPGA finds the files (`pc1500/devices/microsd1500/doc/sd_image_port.md`). The boot ROM and the BIOS are not different: they use the block numbers of `cpm5801/machine/doc/io.md`, and the block number chooses the file. Only `a.img` is necessary to start.
+
+| File | Size in bytes |
+|---|---|
+| `a.img`, `b.img`, `d.img` | 256,256 |
+| `c.img` | 8,388,608 |
 
 ```sh
-make -C ../cpm5801 nano          # build/nano/card.img: system and utilities on A:
-diskutil list                    # macOS: find the card
-diskutil unmountDisk /dev/diskN
-sudo dd if=../cpm5801/build/nano/card.img of=/dev/rdiskN bs=1m
+make -C ../cpm5801 nano                                       # build/nano/a.img: system and utilities
+python3 ../cpm5801/tools/blankimg.py 256256 b.img             # an empty B:, the same for d.img
+python3 ../cpm5801/tools/blankimg.py 8388608 c.img
+diskutil list                                                 # macOS: find the card
+diskutil eraseDisk FAT32 CPM MBRFormat /dev/diskN             # erases the card
+cp ../cpm5801/build/nano/a.img b.img c.img d.img /Volumes/CPM
+diskutil eject /dev/diskN
 ```
 
-Be careful with `diskN`: `dd` overwrites the disk that you name.
+Be careful with `diskN`: `eraseDisk` erases the disk that you name. Copy the files to an empty card, so that each one is in one piece.
 
-To put your own images on the card, run `cpm5801/machine/tools/mknano.py`.
+An old card, made with `dd` from `card.img`, still works.
 
 ## Build and run
 
@@ -125,6 +133,7 @@ When place and route fails, set another `SEED`. `board/nano.fs` of the PC-1500 d
 ```sh
 tools/test_cpm.sh                   # main build
 VIDEO=terminal tools/test_cpm.sh    # terminal build
+CARD=raw tools/test_cpm.sh          # an old card, without a file system
 ```
 
 It runs the terminal testbench, then boots CP/M in GHDL from a model of the card, types commands on both keyboards, writes a file and checks the card with cpmtools. For the main build it also takes one frame of the picture and reads the text from the pixels (`tools/cpm_screen.py`).

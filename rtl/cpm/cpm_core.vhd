@@ -25,6 +25,7 @@ use ieee.numeric_std.all;
 entity cpm_core is
     generic (
         CLK_PER_POS : positive := 8;                  -- clk periods per pOS period (LH5801)
+        IMAGES      : boolean  := true;               -- the disks are files of a FAT32 card (sd_image_port)
         IWS         : boolean  := true;               -- the IWS Video Interface is on the bus
         IWS_H_BACK  : positive := 250;                -- HDMI timing, for the PLL of iws_hdmi
         IWS_BLINK   : natural range 0 to 3 := 2       -- see MC6845
@@ -138,7 +139,7 @@ begin
 
     -- Disk
     u_disk : entity work.microsd1500
-        generic map (ROM_ON => false)
+        generic map (ROM_ON => false, IMAGES => IMAGES)
         port map (
             clk => clk, RESET => rst, PHI_OS => pos,
             AD => ad, DI => dbus, DO => disk_do, DOE => disk_oe,
