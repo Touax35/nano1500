@@ -35,7 +35,7 @@ host window (nano_view)  --unix socket-->  kvm1500d.py  --USB serial-->  Tang Na
 | `tools/test_tape.py` | Test of `ce150tape.py`: wav round trip, packets, play feed |
 | `nano.sh` | The launcher: loads the bitstream, starts `kvm1500d.py`, opens the window. |
 | `tools/test.sh`, `tools/show.py` | Run the testbench and draw the pictures as text. |
-| `tools/test_microsd.py` | `DSAVE`, `NEW`, `DLOAD` and `RUN` with a FAT32 card in GHDL. Then it checks the card. About 20 minutes. With `DATA=1`, a program writes and reads a data file (`OPEN`, `PRINT #-15`, `INPUT #-15`, `CLOSE`) This test also passes, in less time, with `CE150=0 CE155=0`. |
+| `tools/test_microsd.py` | `DSAVE`, `NEW`, `DLOAD` and `RUN` with a FAT32 card in GHDL. Then it checks the card. About 20 minutes. With `DATA=1`, a program writes and reads a data file (`OPEN`, `PRINT #-15`, `INPUT #-15`, `CLOSE`). It takes less time with `CE150=0 CE155=0`. |
 | `tools/test_ce158.py` | Two BASIC sessions with the CE-158 in GHDL, compared with the Sail emulator. |
 | `tools/hw_ce158.py` | The same sessions on the board, through the serial port of the host. |
 | `tools/synth.sh`, `board/Makefile` | Synthesis for the GW2AR-18, place and route, load. |
