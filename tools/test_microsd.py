@@ -3,6 +3,7 @@
 """BASIC saves and loads a program on a FAT32 card, on the whole PC-1500 board in GHDL.
 
   tools/test_microsd.py [A.IMG]
+  DATA=1 tools/test_microsd.py [A.IMG]     a program writes a data file with PRINT #-15, then reads it back
 
 The board has the microSD interface with sd_image_port, as in the CP/M machine, and the CE-150, CE-155
 and CE-158. The card is a FAT32 card as macOS makes it, with the CP/M disk a.img. The keys type a
@@ -10,7 +11,7 @@ program, DSAVE, NEW, DLOAD and RUN. Then:
   - the LCD shows the result of the program;
   - fsck.fat finds no error on the card, and the file is in the root folder;
   - a.img and the other files have not changed.
-BUILD= sets the directory (default build/microsd). It holds the card after the run: after.img (sparse, 4 GB),
+BUILD= sets the directory (default build/microsd, with DATA=1 build/microsd_data). It holds the card after the run: after.img (sparse, 4 GB),
 and after.hex for tools/test_cpm.sh. Needs dosfstools and mtools. Environment: GHDL, CPU5801_DIR, as tools/test.sh.
 """
 import os, subprocess, sys
@@ -35,6 +36,12 @@ def text(t):
 STEPS = [(ON, 0), (DEL, 0), (text("NEW0") + ENTER, 1), (text("1PRINT 6*7") + ENTER, 1),
          (text('DSAVE "T"') + ENTER, 3), (text("NEW") + ENTER, 1), (text('DLOAD "T"') + ENTER, 2),
          (MODE, 0), (text("RUN") + ENTER, 1)]
+DATA = os.environ.get("DATA") == "1"
+if DATA:
+    STEPS = [(ON, 0), (DEL, 0), (text("NEW0") + ENTER, 1),
+             (text('1OPEN 1,5,"D,S,W":PRINT #-15,1,6*7:CLOSE 1') + ENTER, 1),
+             (text('2OPEN 1,5,"D,S,R":INPUT #-15,1,A:CLOSE 1:PRINT A') + ENTER, 1),
+             (MODE, 0), (text("RUN") + ENTER, 9)]
 
 
 def font(ch):
@@ -52,7 +59,7 @@ def read_file(img, name):
 
 
 def main():
-    b = os.path.abspath(os.environ.get("BUILD", os.path.join(HERE, "../build/microsd")))
+    b = os.path.abspath(os.environ.get("BUILD", os.path.join(HERE, "../build/microsd_data" if DATA else "../build/microsd")))
     os.makedirs(b, exist_ok=True)
     if len(sys.argv) > 1:
         aimg = open(sys.argv[1], "rb").read()
@@ -71,7 +78,7 @@ def main():
     env = dict(os.environ, BUILD=b, GAPS=gaps, CLK_HZ="10400000", CARD=card, CARD_DUMP=after,
                TAP_MS=os.environ.get("TAP_MS", "40"))
     with open(os.path.join(b, "out.txt"), "w") as out:
-        rc = subprocess.call([os.path.join(HERE, "test.sh"), "1300", taps], env=env, stdout=out,
+        rc = subprocess.call(["bash", os.path.join(HERE, "test.sh"), "1300", taps], env=env, stdout=out,
                              stderr=subprocess.STDOUT, cwd=b)
     log = open(os.path.join(b, "run.log"), errors="replace").read()
     pics = [l for l in log.splitlines() if l.startswith("DISP:")]
@@ -86,7 +93,7 @@ def main():
     subprocess.run(["dd", "if=" + img, "of=" + vol, "bs=4M", "iflag=skip_bytes", "skip=%d" % PART,
                     "conv=sparse", "status=none"], check=True)
     fsck = sh("fsck.fat", "-n", vol)
-    saved = read_file(img, "T")
+    saved = read_file(img, "D" if DATA else "T")
 
     fails = 0
     def check(ok, what, more=""):
@@ -96,8 +103,11 @@ def main():
     want = [c for ch in "42" for c in font(ch)]
     got = [c for i in range(0, len(cols), 6) if any(cols[i:i + 5]) for c in cols[i:i + 5]]
     check(rc == 0 and "MODEL:" not in log, "the run ends, and the card model has no complaint", log[-500:])
-    check(got == want, "RUN shows 42 after DSAVE, NEW and DLOAD", "\n".join(D.render_text(cols)) if cols else "no picture")
-    check((saved or b'')[:6] == b'\x01\x40COMT', "the file T is in the root folder, with the header of the CE-158", sh("mdir", "-i", "%s@@%d" % (img, PART)).stdout.decode())
+    check(got == want, "RUN shows 42 from the data file" if DATA else "RUN shows 42 after DSAVE, NEW and DLOAD", "\n".join(D.render_text(cols)) if cols else "no picture")
+    if DATA:
+        check(saved == b"42\r", "the file D is in the root folder", saved)
+    else:
+        check((saved or b'')[:6] == b'\x01\x40COMT', "the file T is in the root folder, with the header of the CE-158", sh("mdir", "-i", "%s@@%d" % (img, PART)).stdout.decode())
     check(fsck.returncode == 0, "fsck.fat", fsck.stdout.decode())
     check(read_file(img, "a.img") == aimg and read_file(img, "note.txt") == note, "a.img and note.txt are unchanged")
     sys.exit(1 if fails else 0)
